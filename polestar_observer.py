@@ -130,7 +130,6 @@ def notify(title, message, click=SEARCH_URL, priority="default"):
             "Title": "=?UTF-8?B?" + base64.b64encode(title.encode()).decode() + "?=",
             "Click": click,
             "Priority": priority,
-            "Tags": "red_car",
         },
     )
     urllib.request.urlopen(req, timeout=30).close()
@@ -162,9 +161,9 @@ def send_test():
     ads = [ad for ad in fetch_all() if matches(ad) and under_cap(ad)]
     if ads:
         ad = ads[0]
-        notify("[TEST] New Polestar 2 (Plus + Pilot)", describe(ad), DETAIL_URL.format(id=ad["id"]), "high")
+        notify("🧪 [TEST] New Polestar 2 (Plus + Pilot)", describe(ad), DETAIL_URL.format(id=ad["id"]), "high")
     else:
-        notify("[TEST] Polestar observer", "Notifications work, but nothing matches right now.")
+        notify("🧪 [TEST] Polestar observer", "Notifications work, but nothing matches right now.")
 
 
 def days_since(iso, now):
@@ -214,7 +213,7 @@ def main():
         # First run, or the search changed: summarise instead of alerting per car.
         affordable = [ad for ad in ads if under_cap(ad)]
         notify(
-            f"Polestar observer: {len(affordable)} matching ≤ £{MAX_PRICE:,}",
+            f"🚗 Polestar observer: {len(affordable)} matching ≤ £{MAX_PRICE:,}",
             summarise(affordable),
         )
         cars = {}
@@ -225,17 +224,17 @@ def main():
             price = ad["price"]["retail"]
             url = DETAIL_URL.format(id=ad["id"])
             if prev is None:
-                notify("New Polestar 2 (Plus + Pilot)", describe(ad), url, "high")
+                notify("🆕 New Polestar 2 (Plus + Pilot)", describe(ad), url, "high")
             elif "gone_since" in prev:
                 change = f" (was £{prev['price']:,})" if prev["price"] != price else ""
                 notify(
-                    f"Back on sale after {days_since(prev['gone_since'], now)}d{change}",
+                    f"🔁 Back on sale after {days_since(prev['gone_since'], now)}d{change}",
                     describe(ad), url, "high",
                 )
             elif prev["price"] > MAX_PRICE:
-                notify(f"Now under £{MAX_PRICE:,}: £{prev['price']:,} → £{price:,}", describe(ad), url, "high")
+                notify(f"🎯 Now under £{MAX_PRICE:,}: £{prev['price']:,} → £{price:,}", describe(ad), url, "high")
             elif price < prev["price"]:
-                notify(f"Price drop: £{prev['price']:,} → £{price:,}", describe(ad), url)
+                notify(f"📉 Price drop: £{prev['price']:,} → £{price:,}", describe(ad), url)
 
     listed_ids = set()
     for ad in ads:
