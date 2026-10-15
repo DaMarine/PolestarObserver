@@ -2,7 +2,7 @@ name: Poll Polestar stock
 
 on:
   schedule:
-    - cron: "*/30 * * * *" # GitHub may delay scheduled runs by a few minutes
+    - cron: "6,36 * * * *" # off the :00/:30 peak, when GitHub delays or drops runs
   workflow_dispatch:
     inputs:
       test:
