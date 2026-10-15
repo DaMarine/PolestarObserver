@@ -5,6 +5,7 @@ and pushes an iOS notification via [ntfy](https://ntfy.sh) when:
 
 - a new matching car appears (high priority; tapping it opens the listing)
 - a matching car's price drops, or a car over the cap drops under it
+- a car that was removed comes back on sale (removed cars are remembered for 30 days)
 
 The first run sends one summary of everything currently matching and records it in `state.json`.
 Changing the search settings (below) also sends a fresh summary instead of an alert per car.
@@ -25,24 +26,30 @@ NTFY_TOPIC=your-topic python3 polestar_observer.py --test
 ```
 
 This sends a `[TEST]` alert for the cheapest car that currently matches, so it checks the API and
-the delivery together. `state.json` is left alone. On GitHub: Actions → *Poll Polestar stock* →
-**Run workflow** → tick *Only send a test notification*.
+the delivery together. `state.json` is left alone.
 
-## Run it on GitHub Actions (free, nothing to host)
+## Running on a server with cron
 
-1. Push this folder to a GitHub repo (private is fine).
-2. Settings → Secrets and variables → Actions → **Secrets** tab → add `NTFY_TOPIC`
-   (a repository *variable* of the same name also works, but its value is shown in run logs).
-3. Actions → *Poll Polestar stock* → **Run workflow** to test. It then runs every ~15 min and
-   commits `state.json` back to the repo when it changes.
+```cron
+NTFY_TOPIC=your-topic
+*/10 * * * * cd ~/PolestarObserver && flock -n /tmp/polestar.lock python3 polestar_observer.py >> ~/polestar.log 2>&1
+```
 
-Note: GitHub disables scheduled workflows in public repos after 60 days with no repo activity.
+`state.json` is local to the server and not tracked in git, so `git pull` is safe.
 
-## Or run it anywhere with cron (Pi, NAS, VPS)
+## Status
 
 ```sh
-*/15 * * * * NTFY_TOPIC=your-topic /usr/bin/python3 /path/to/polestar_observer.py >> /tmp/polestar.log 2>&1
+python3 polestar_observer.py --status
 ```
+
+Prints, from saved state (no API call), the matching cars under the cap with how long each has been
+listed, and cars removed in the last 30 days.
+
+## GitHub Actions
+
+The workflow is manual-only and just sends a test notification: Actions → *Send test notification* →
+**Run workflow**. Needs `NTFY_TOPIC` under Settings → Secrets and variables → Actions → **Secrets**.
 
 ## Configuration (env vars)
 
@@ -55,3 +62,4 @@ Note: GitHub disables scheduled workflows in public repos after 60 days with no 
 | `MOTOR` | `Long range Single motor` | As labelled on the site; empty = any |
 | `ALLOW_PILOT_LITE` | off | Also accept the cut-down "Pilot lite" pack |
 | `STATE_FILE` | `./state.json` | |
+| `GONE_RETENTION_DAYS` | `30` | How long removed cars are remembered |

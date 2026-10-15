@@ -11,6 +11,7 @@ import os
 import sys
 import urllib.parse
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 API_URL = "https://pc-api.polestar.com/eu-north-1/partner-rm-tool/public/"
@@ -26,6 +27,9 @@ MOTOR = os.environ.get("MOTOR", "Long range Single motor")
 # "Pilot lite" (code 001276) is a cut-down package; exclude it unless asked.
 ALLOW_PILOT_LITE = os.environ.get("ALLOW_PILOT_LITE", "").lower() in ("1", "true", "yes")
 PILOT_LITE_CODE = "001276"
+
+# How long to remember a car after it disappears, to spot it coming back.
+GONE_RETENTION = timedelta(days=int(os.environ.get("GONE_RETENTION_DAYS", "30")))
 
 STATE_FILE = Path(os.environ.get("STATE_FILE", Path(__file__).with_name("state.json")))
 NTFY_URL = os.environ.get("NTFY_URL", "https://ntfy.sh")
@@ -56,7 +60,8 @@ query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $li
 """
 
 
-def fetch_all(page_size=50):
+def fetch_all(page_size=500):
+    # One large page avoids cars being skipped if ordering shifts between pages.
     ads, offset = [], 0
     while True:
         variables = {
@@ -162,15 +167,48 @@ def send_test():
         notify("[TEST] Polestar observer", "Notifications work, but nothing matches right now.")
 
 
+def days_since(iso, now):
+    return (now - datetime.fromisoformat(iso)).days
+
+
+def print_status():
+    """Print current matches and recently removed cars from saved state."""
+    state = load_state()
+    if not state:
+        sys.exit("No saved state yet; run without --status first.")
+    now = datetime.now(timezone.utc)
+    cars = sorted(state["cars"].items(), key=lambda kv: kv[1]["price"])
+    listed = [(i, c) for i, c in cars if "gone_since" not in c and c["price"] <= MAX_PRICE]
+    gone = [(i, c) for i, c in cars if "gone_since" in c and c["price"] <= MAX_PRICE]
+    print(f"Listed ≤ £{MAX_PRICE:,} ({len(listed)}):")
+    for car_id, c in listed:
+        print(f"  {days_since(c['first_seen'], now):>3}d listed  {c['desc']}\n            {DETAIL_URL.format(id=car_id)}")
+    print(f"\nRemoved in the last {GONE_RETENTION.days} days ({len(gone)}):")
+    for car_id, c in gone:
+        print(f"  {days_since(c['gone_since'], now):>3}d ago     {c['desc']}")
+
+
+def load_cars(state, now):
+    # Older state files stored just {id: price}.
+    return {
+        car_id: c if isinstance(c, dict) else {"price": c, "first_seen": now}
+        for car_id, c in state.get("cars", {}).items()
+    }
+
+
 def main():
-    if "--test" in sys.argv[1:]:
+    args = sys.argv[1:]
+    if "--test" in args:
         return send_test()
+    if "--status" in args:
+        return print_status()
     # Track every package/year match regardless of price, so a car dropping
     # under the cap is reported as such rather than as a new listing.
     ads = [ad for ad in fetch_all() if matches(ad)]
-    current = {ad["id"]: ad["price"]["retail"] for ad in ads}
     config = {"model_years": MODEL_YEARS, "max_price": MAX_PRICE, "motor": MOTOR, "allow_pilot_lite": ALLOW_PILOT_LITE}
     state = load_state()
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat(timespec="seconds")
 
     if state is None or state.get("config") != config:
         # First run, or the search changed: summarise instead of alerting per car.
@@ -179,20 +217,44 @@ def main():
             f"Polestar observer: {len(affordable)} matching ≤ £{MAX_PRICE:,}",
             summarise(affordable),
         )
+        cars = {}
     else:
-        seen = state.get("cars", {})
+        cars = load_cars(state, now_iso)
         for ad in filter(under_cap, ads):
-            old_price = seen.get(ad["id"])
+            prev = cars.get(ad["id"])
             price = ad["price"]["retail"]
             url = DETAIL_URL.format(id=ad["id"])
-            if old_price is None:
+            if prev is None:
                 notify("New Polestar 2 (Plus + Pilot)", describe(ad), url, "high")
-            elif old_price > MAX_PRICE:
-                notify(f"Now under £{MAX_PRICE:,}: £{old_price:,} → £{price:,}", describe(ad), url, "high")
-            elif price < old_price:
-                notify(f"Price drop: £{old_price:,} → £{price:,}", describe(ad), url)
+            elif "gone_since" in prev:
+                change = f" (was £{prev['price']:,})" if prev["price"] != price else ""
+                notify(
+                    f"Back on sale after {days_since(prev['gone_since'], now)}d{change}",
+                    describe(ad), url, "high",
+                )
+            elif prev["price"] > MAX_PRICE:
+                notify(f"Now under £{MAX_PRICE:,}: £{prev['price']:,} → £{price:,}", describe(ad), url, "high")
+            elif price < prev["price"]:
+                notify(f"Price drop: £{prev['price']:,} → £{price:,}", describe(ad), url)
 
-    STATE_FILE.write_text(json.dumps({"config": config, "cars": current}, indent=2, sort_keys=True) + "\n")
+    listed_ids = set()
+    for ad in ads:
+        listed_ids.add(ad["id"])
+        prev = cars.get(ad["id"], {})
+        cars[ad["id"]] = {
+            "price": ad["price"]["retail"],
+            "desc": describe(ad),
+            "first_seen": prev.get("first_seen", now_iso),
+        }
+    for car_id, c in list(cars.items()):
+        if car_id in listed_ids:
+            continue
+        c.setdefault("gone_since", now_iso)
+        c.setdefault("desc", f"£{c['price']:,} (details not recorded)")
+        if now - datetime.fromisoformat(c["gone_since"]) > GONE_RETENTION:
+            del cars[car_id]
+
+    STATE_FILE.write_text(json.dumps({"config": config, "cars": cars}, indent=2, sort_keys=True) + "\n")
     print(f"{len(ads)} matching cars, {sum(map(under_cap, ads))} at or under £{MAX_PRICE:,}")
 
 

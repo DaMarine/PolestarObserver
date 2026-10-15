@@ -1,38 +1,16 @@
-name: Poll Polestar stock
+name: Send test notification
 
+# Polling runs on the VPS via cron (see README). This is kept for sending a
+# test alert from GitHub; it doesn't touch state.
 on:
-  schedule:
-    - cron: "6,36 * * * *" # off the :00/:30 peak, when GitHub delays or drops runs
   workflow_dispatch:
-    inputs:
-      test:
-        description: "Only send a test notification"
-        type: boolean
-        default: false
-
-permissions:
-  contents: write
-
-concurrency:
-  group: poll
-  cancel-in-progress: false
 
 jobs:
-  poll:
+  test:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: python polestar_observer.py ${{ inputs.test && '--test' || '' }}
+      - run: python3 polestar_observer.py --test
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC || vars.NTFY_TOPIC }}
-      - name: Commit state
-        if: ${{ !inputs.test }}
-        run: |
-          git config user.name "polestar-observer"
-          git config user.email "actions@users.noreply.github.com"
-          git add state.json
-          git diff --cached --quiet || (git commit -m "Update state" && git push)
