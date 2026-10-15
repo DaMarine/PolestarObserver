@@ -30,7 +30,8 @@ the delivery together. `state.json` is left alone. On GitHub: Actions → *Poll 
 ## Run it on GitHub Actions (free, nothing to host)
 
 1. Push this folder to a GitHub repo (private is fine).
-2. Settings → Secrets and variables → Actions → add `NTFY_TOPIC`.
+2. Settings → Secrets and variables → Actions → **Secrets** tab → add `NTFY_TOPIC`
+   (a repository *variable* of the same name also works, but its value is shown in run logs).
 3. Actions → *Poll Polestar stock* → **Run workflow** to test. It then runs every ~15 min and
    commits `state.json` back to the repo when it changes.
 

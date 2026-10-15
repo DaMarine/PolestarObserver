@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
       - run: python polestar_observer.py ${{ inputs.test && '--test' || '' }}
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC || vars.NTFY_TOPIC }}
       - name: Commit state
         if: ${{ !inputs.test }}
         run: |
