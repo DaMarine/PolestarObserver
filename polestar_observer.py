@@ -19,7 +19,10 @@ SEARCH_URL = "https://www.polestar.com/uk/preowned-cars/search-result/polestar-2
 
 MODEL_CODE = "534"  # Polestar 2
 MARKET = "gb"
-MODEL_YEAR = os.environ.get("MODEL_YEAR", "2024")
+MODEL_YEARS = [y.strip() for y in os.environ.get("MODEL_YEARS", "2024,2025,2026,2027").split(",")]
+MAX_PRICE = int(os.environ.get("MAX_PRICE", "30000"))
+# Matched against the motor label shown on the site; codes vary by model year.
+MOTOR = os.environ.get("MOTOR", "Long range Single motor")
 # "Pilot lite" (code 001276) is a cut-down package; exclude it unless asked.
 ALLOW_PILOT_LITE = os.environ.get("ALLOW_PILOT_LITE", "").lower() in ("1", "true", "yes")
 PILOT_LITE_CODE = "001276"
@@ -63,7 +66,8 @@ def fetch_all(page_size=50):
             "limit": page_size,
             "sortOrder": "Ascending",
             "sortProperty": "Price",
-            "equalFilters": [{"filterType": "ModelYear", "value": MODEL_YEAR}],
+            # Multiple values of the same filter type are OR'd together.
+            "equalFilters": [{"filterType": "ModelYear", "value": y} for y in MODEL_YEARS],
             "excludeFilters": [{"filterType": "CycleState", "value": "New"}],
         }
         req = urllib.request.Request(
@@ -84,7 +88,9 @@ def fetch_all(page_size=50):
 
 def matches(ad):
     vd = ad["vehicleDetails"]
-    if str(vd["modelDetails"]["modelYear"]) != MODEL_YEAR:
+    if str(vd["modelDetails"]["modelYear"]) not in MODEL_YEARS:
+        return False
+    if MOTOR and first_label(vd["motorInfo"]).casefold() != MOTOR.casefold():
         return False
     pilot = vd.get("pilotPackage")
     if not vd.get("plusPackage") or not pilot:
@@ -101,7 +107,7 @@ def describe(ad):
     vd = ad["vehicleDetails"]
     miles = ad["mileageInfo"]["distance"]
     return (
-        f"£{ad['price']['retail']:,} · {miles:,} {ad['mileageInfo']['metric']} · "
+        f"MY{vd['modelDetails']['modelYear']} · £{ad['price']['retail']:,} · {miles:,} {ad['mileageInfo']['metric']} · "
         f"{first_label(vd['motorInfo'])} · {first_label(vd['exterior'])} · "
         f"{(ad.get('partnerLocation') or {}).get('name', '?')}"
     )
@@ -132,15 +138,26 @@ def load_state():
         return None
 
 
+def summarise(ads, limit=15):
+    # ntfy turns messages over 4KB into attachments, so keep the summary short.
+    lines = [describe(ad) for ad in ads[:limit]]
+    if len(ads) > limit:
+        lines.append(f"…and {len(ads) - limit} more")
+    return "\n".join(lines) or "No matching cars right now."
+
+
+def under_cap(ad):
+    return ad["price"]["retail"] <= MAX_PRICE
+
+
 def send_test():
     """Send one alert built from live data, without touching state."""
     if not NTFY_TOPIC:
         sys.exit("error: NTFY_TOPIC is not set")
-    ads = [ad for ad in fetch_all() if matches(ad)]
+    ads = [ad for ad in fetch_all() if matches(ad) and under_cap(ad)]
     if ads:
         ad = ads[0]
-        notify(f"[TEST] New MY{MODEL_YEAR} Polestar 2 (Plus + Pilot)", describe(ad),
-               DETAIL_URL.format(id=ad["id"]), "high")
+        notify("[TEST] New Polestar 2 (Plus + Pilot)", describe(ad), DETAIL_URL.format(id=ad["id"]), "high")
     else:
         notify("[TEST] Polestar observer", "Notifications work, but nothing matches right now.")
 
@@ -148,27 +165,35 @@ def send_test():
 def main():
     if "--test" in sys.argv[1:]:
         return send_test()
+    # Track every package/year match regardless of price, so a car dropping
+    # under the cap is reported as such rather than as a new listing.
     ads = [ad for ad in fetch_all() if matches(ad)]
     current = {ad["id"]: ad["price"]["retail"] for ad in ads}
+    config = {"model_years": MODEL_YEARS, "max_price": MAX_PRICE, "motor": MOTOR, "allow_pilot_lite": ALLOW_PILOT_LITE}
     state = load_state()
 
-    if state is None:
+    if state is None or state.get("config") != config:
+        # First run, or the search changed: summarise instead of alerting per car.
+        affordable = [ad for ad in ads if under_cap(ad)]
         notify(
-            f"Polestar observer started: {len(ads)} matching",
-            "\n".join(describe(ad) for ad in ads) or "No matching cars right now.",
+            f"Polestar observer: {len(affordable)} matching ≤ £{MAX_PRICE:,}",
+            summarise(affordable),
         )
     else:
         seen = state.get("cars", {})
-        for ad in ads:
+        for ad in filter(under_cap, ads):
             old_price = seen.get(ad["id"])
+            price = ad["price"]["retail"]
             url = DETAIL_URL.format(id=ad["id"])
             if old_price is None:
-                notify("New MY%s Polestar 2 (Plus + Pilot)" % MODEL_YEAR, describe(ad), url, "high")
-            elif ad["price"]["retail"] < old_price:
-                notify(f"Price drop: £{old_price:,} → £{ad['price']['retail']:,}", describe(ad), url)
+                notify("New Polestar 2 (Plus + Pilot)", describe(ad), url, "high")
+            elif old_price > MAX_PRICE:
+                notify(f"Now under £{MAX_PRICE:,}: £{old_price:,} → £{price:,}", describe(ad), url, "high")
+            elif price < old_price:
+                notify(f"Price drop: £{old_price:,} → £{price:,}", describe(ad), url)
 
-    STATE_FILE.write_text(json.dumps({"cars": current}, indent=2, sort_keys=True) + "\n")
-    print(f"{len(ads)} matching cars")
+    STATE_FILE.write_text(json.dumps({"config": config, "cars": current}, indent=2, sort_keys=True) + "\n")
+    print(f"{len(ads)} matching cars, {sum(map(under_cap, ads))} at or under £{MAX_PRICE:,}")
 
 
 if __name__ == "__main__":

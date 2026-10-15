@@ -1,12 +1,13 @@
 # Polestar Observer
 
-Polls Polestar UK's pre-owned stock for **MY2024 Polestar 2s with both the Plus and Pilot packs**
+Polls Polestar UK's pre-owned stock for **MY2024–2027 Long range Single motor Polestar 2s with both the Plus and Pilot packs, at or under £30,000**
 and pushes an iOS notification via [ntfy](https://ntfy.sh) when:
 
 - a new matching car appears (high priority; tapping it opens the listing)
-- a matching car's price drops
+- a matching car's price drops, or a car over the cap drops under it
 
 The first run sends one summary of everything currently matching and records it in `state.json`.
+Changing the search settings (below) also sends a fresh summary instead of an alert per car.
 
 It calls the same GraphQL API the [search page](https://www.polestar.com/uk/preowned-cars/search-result/polestar-2/)
 uses, so no browser/scraping is needed. Python 3 stdlib only.
@@ -49,6 +50,8 @@ Note: GitHub disables scheduled workflows in public repos after 60 days with no 
 |---|---|---|
 | `NTFY_TOPIC` | – | Required for notifications (otherwise it just prints) |
 | `NTFY_URL` | `https://ntfy.sh` | Self-hosted ntfy server |
-| `MODEL_YEAR` | `2024` | |
+| `MODEL_YEARS` | `2024,2025,2026,2027` | Comma-separated |
+| `MAX_PRICE` | `30000` | £, inclusive |
+| `MOTOR` | `Long range Single motor` | As labelled on the site; empty = any |
 | `ALLOW_PILOT_LITE` | off | Also accept the cut-down "Pilot lite" pack |
 | `STATE_FILE` | `./state.json` | |
