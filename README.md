@@ -17,6 +17,16 @@ uses, so no browser/scraping is needed. Python 3 stdlib only.
 2. Pick a long random topic name (anyone who knows it can read/post to it), e.g. `uuidgen`.
 3. In the app: **+** → subscribe to that topic on `ntfy.sh`.
 
+## Test notification
+
+```sh
+NTFY_TOPIC=your-topic python3 polestar_observer.py --test
+```
+
+This sends a `[TEST]` alert for the cheapest car that currently matches, so it checks the API and
+the delivery together. `state.json` is left alone. On GitHub: Actions → *Poll Polestar stock* →
+**Run workflow** → tick *Only send a test notification*.
+
 ## Run it on GitHub Actions (free, nothing to host)
 
 1. Push this folder to a GitHub repo (private is fine).

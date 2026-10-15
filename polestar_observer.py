@@ -132,7 +132,22 @@ def load_state():
         return None
 
 
+def send_test():
+    """Send one alert built from live data, without touching state."""
+    if not NTFY_TOPIC:
+        sys.exit("error: NTFY_TOPIC is not set")
+    ads = [ad for ad in fetch_all() if matches(ad)]
+    if ads:
+        ad = ads[0]
+        notify(f"[TEST] New MY{MODEL_YEAR} Polestar 2 (Plus + Pilot)", describe(ad),
+               DETAIL_URL.format(id=ad["id"]), "high")
+    else:
+        notify("[TEST] Polestar observer", "Notifications work, but nothing matches right now.")
+
+
 def main():
+    if "--test" in sys.argv[1:]:
+        return send_test()
     ads = [ad for ad in fetch_all() if matches(ad)]
     current = {ad["id"]: ad["price"]["retail"] for ad in ads}
     state = load_state()
