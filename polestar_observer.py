@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Poll Polestar UK pre-owned stock and push a notification for matching cars.
+
+Uses the same GraphQL API as https://www.polestar.com/uk/preowned-cars/search-result/polestar-2/
+Stdlib only. Configure via environment variables (see README.md).
+"""
+
+import base64
+import json
+import os
+import sys
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+API_URL = "https://pc-api.polestar.com/eu-north-1/partner-rm-tool/public/"
+DETAIL_URL = "https://www.polestar.com/uk/preowned-cars/product/polestar-2/{id}"
+SEARCH_URL = "https://www.polestar.com/uk/preowned-cars/search-result/polestar-2/"
+
+MODEL_CODE = "534"  # Polestar 2
+MARKET = "gb"
+MODEL_YEAR = os.environ.get("MODEL_YEAR", "2024")
+# "Pilot lite" (code 001276) is a cut-down package; exclude it unless asked.
+ALLOW_PILOT_LITE = os.environ.get("ALLOW_PILOT_LITE", "").lower() in ("1", "true", "yes")
+PILOT_LITE_CODE = "001276"
+
+STATE_FILE = Path(os.environ.get("STATE_FILE", Path(__file__).with_name("state.json")))
+NTFY_URL = os.environ.get("NTFY_URL", "https://ntfy.sh")
+NTFY_TOPIC = os.environ.get("NTFY_TOPIC")
+
+QUERY = """
+query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $limit: Int!,
+  $sortOrder: SortOrder2!, $sortProperty: SortProperty!,
+  $equalFilters: [EqualFilter!], $excludeFilters: [ExcludeFilter!]) {
+  searchVehicleAds(modelCode: $modelCode, market: $market, offset: $offset, limit: $limit,
+    sortOrder: $sortOrder, sortProperty: $sortProperty,
+    equalFilters: $equalFilters, excludeFilters: $excludeFilters) {
+    vehicleAds {
+      id
+      price { retail currency }
+      mileageInfo { distance metric }
+      partnerLocation { name }
+      vehicleDetails {
+        modelDetails { modelYear }
+        motorInfo { labels { label } }
+        exterior { labels { label } }
+        plusPackage { code }
+        pilotPackage { code }
+      }
+    }
+  }
+}
+"""
+
+
+def fetch_all(page_size=50):
+    ads, offset = [], 0
+    while True:
+        variables = {
+            "modelCode": MODEL_CODE,
+            "market": MARKET,
+            "offset": offset,
+            "limit": page_size,
+            "sortOrder": "Ascending",
+            "sortProperty": "Price",
+            "equalFilters": [{"filterType": "ModelYear", "value": MODEL_YEAR}],
+            "excludeFilters": [{"filterType": "CycleState", "value": "New"}],
+        }
+        req = urllib.request.Request(
+            API_URL,
+            data=json.dumps({"query": QUERY, "variables": variables}).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = json.load(resp)
+        if body.get("errors"):
+            raise RuntimeError(f"GraphQL errors: {body['errors']}")
+        page = body["data"]["searchVehicleAds"]["vehicleAds"] or []
+        ads.extend(page)
+        if len(page) < page_size:
+            return ads
+        offset += page_size
+
+
+def matches(ad):
+    vd = ad["vehicleDetails"]
+    if str(vd["modelDetails"]["modelYear"]) != MODEL_YEAR:
+        return False
+    pilot = vd.get("pilotPackage")
+    if not vd.get("plusPackage") or not pilot:
+        return False
+    return ALLOW_PILOT_LITE or pilot["code"] != PILOT_LITE_CODE
+
+
+def first_label(obj):
+    labels = (obj or {}).get("labels") or []
+    return labels[0]["label"] if labels else "?"
+
+
+def describe(ad):
+    vd = ad["vehicleDetails"]
+    miles = ad["mileageInfo"]["distance"]
+    return (
+        f"£{ad['price']['retail']:,} · {miles:,} {ad['mileageInfo']['metric']} · "
+        f"{first_label(vd['motorInfo'])} · {first_label(vd['exterior'])} · "
+        f"{(ad.get('partnerLocation') or {}).get('name', '?')}"
+    )
+
+
+def notify(title, message, click=SEARCH_URL, priority="default"):
+    print(f"[notify] {title}: {message}")
+    if not NTFY_TOPIC:
+        return
+    req = urllib.request.Request(
+        f"{NTFY_URL}/{urllib.parse.quote(NTFY_TOPIC)}",
+        data=message.encode(),
+        headers={
+            # HTTP headers must be latin-1; ntfy decodes RFC 2047 encoded titles.
+            "Title": "=?UTF-8?B?" + base64.b64encode(title.encode()).decode() + "?=",
+            "Click": click,
+            "Priority": priority,
+            "Tags": "red_car",
+        },
+    )
+    urllib.request.urlopen(req, timeout=30).close()
+
+
+def load_state():
+    try:
+        return json.loads(STATE_FILE.read_text())
+    except FileNotFoundError:
+        return None
+
+
+def main():
+    ads = [ad for ad in fetch_all() if matches(ad)]
+    current = {ad["id"]: ad["price"]["retail"] for ad in ads}
+    state = load_state()
+
+    if state is None:
+        notify(
+            f"Polestar observer started: {len(ads)} matching",
+            "\n".join(describe(ad) for ad in ads) or "No matching cars right now.",
+        )
+    else:
+        seen = state.get("cars", {})
+        for ad in ads:
+            old_price = seen.get(ad["id"])
+            url = DETAIL_URL.format(id=ad["id"])
+            if old_price is None:
+                notify("New MY%s Polestar 2 (Plus + Pilot)" % MODEL_YEAR, describe(ad), url, "high")
+            elif ad["price"]["retail"] < old_price:
+                notify(f"Price drop: £{old_price:,} → £{ad['price']['retail']:,}", describe(ad), url)
+
+    STATE_FILE.write_text(json.dumps({"cars": current}, indent=2, sort_keys=True) + "\n")
+    print(f"{len(ads)} matching cars")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(1)
