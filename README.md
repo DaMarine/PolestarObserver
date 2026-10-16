@@ -52,6 +52,26 @@ listed, and cars removed in the last 30 days.
 The workflow is manual-only and just sends a test notification: Actions → *Send test notification* →
 **Run workflow**. Needs `NTFY_TOPIC` under Settings → Secrets and variables → Actions → **Secrets**.
 
+## Market history and value report
+
+`market.py` records the whole used Polestar 2 market (every year, motor and spec, not just the cars the
+alerts look for), so you can see depreciation, what packs are worth, and how fast each spec sells.
+
+```cron
+15 * * * * cd ~/PolestarObserver && python3 market.py record >> ~/polestar-market.log 2>&1
+```
+
+`market.json` keeps every car ever seen, with its price changes and when it appeared and left the site,
+so time-to-sell and price cuts build up over time. To see it:
+
+```sh
+python3 market.py report            # writes market.html; open it in a browser
+```
+
+The page fits a price model (age, mileage, motor, packs) to the cars currently listed, plots asking
+price and the depreciation you'd pay over a chosen ownership period, and ranks the listed cars by it.
+`MARKET_FILE` overrides where the history is kept.
+
 ## Configuration (env vars)
 
 | Var | Default | |

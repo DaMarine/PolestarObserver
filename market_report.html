@@ -1,0 +1,936 @@
+<meta charset="utf-8">
+<title>Polestar 2 Value Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@87,500;87,700&display=swap">
+<style>
+/* Layout: one reading column of findings, each followed by the chart that backs it; controls sit in a sticky bar so every chart answers the same question. */
+:root {
+  --page: #f6f7f8;
+  --surface: #fdfdfd;
+  --ink: #101418;
+  --ink-2: #4d5560;
+  --muted: #858c94;
+  --grid: #e3e6e9;
+  --axis: #c2c7cc;
+  --ring: rgba(16, 20, 24, 0.10);
+  --wash: rgba(42, 120, 214, 0.08);
+  --good: #006300;
+  --bad: #b3261e;
+  --flag: #b3261e;
+  --s-full: #2a78d6;
+  --s-part: #eb6834;
+  --s-none: #1baf7a;
+  --curve: #101418;
+  /* Ordinal blue ramp for model-year groups, oldest to newest. */
+  --o1: #86b6ef; --o2: #3987e5; --o3: #1c5cab; --o4: #0d366b;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0f1113; --surface: #181b1e; --ink: #f3f5f7; --ink-2: #c0c6cc; --muted: #8a9198;
+    --grid: #2a2e33; --axis: #3b4046; --ring: rgba(255, 255, 255, 0.10); --wash: rgba(57, 135, 229, 0.14);
+    --good: #0ca30c; --bad: #e66767; --flag: #e66767;
+    --s-full: #3987e5; --s-part: #d95926; --s-none: #199e70; --curve: #f3f5f7;
+    --o1: #184f95; --o2: #2a78d6; --o3: #6da7ec; --o4: #b7d3f6;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0f1113; --surface: #181b1e; --ink: #f3f5f7; --ink-2: #c0c6cc; --muted: #8a9198;
+  --grid: #2a2e33; --axis: #3b4046; --ring: rgba(255, 255, 255, 0.10); --wash: rgba(57, 135, 229, 0.14);
+  --good: #0ca30c; --bad: #e66767; --flag: #e66767;
+  --s-full: #3987e5; --s-part: #d95926; --s-none: #199e70; --curve: #f3f5f7;
+  --o1: #184f95; --o2: #2a78d6; --o3: #6da7ec; --o4: #b7d3f6;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--ink); font: 15px/1.55 var(--font-body); }
+main { max-width: 1040px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 64px; display: grid; gap: 44px; }
+h1, h2, h3 { font-family: var(--font-display); font-stretch: 87%; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.05; font-weight: 700; }
+h2 { font-size: 24px; line-height: 1.15; font-weight: 700; }
+h3 { font-size: 16px; font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+.eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--ink-2); font-size: 17px; }
+header { display: grid; gap: 12px; }
+.meta { color: var(--muted); font-size: 13px; }
+section { display: grid; gap: 14px; min-width: 0; }
+.num { font-variant-numeric: tabular-nums; }
+
+.verdict { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.verdict div { display: grid; gap: 4px; align-content: start; }
+.verdict b { font-family: var(--font-display); font-stretch: 87%; font-size: 30px; line-height: 1.1; }
+.verdict span { color: var(--ink-2); font-size: 14px; }
+
+.controls {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center;
+  padding: 10px 12px; background: color-mix(in srgb, var(--page) 88%, transparent);
+  backdrop-filter: blur(8px); border: 1px solid var(--ring); border-radius: 10px;
+}
+.ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); flex-wrap: wrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips button {
+  font: inherit; font-size: 13px; color: var(--ink-2); background: transparent; cursor: pointer;
+  border: 1px solid var(--ring); border-radius: 999px; padding: 3px 10px;
+}
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.chips button:focus-visible, input:focus-visible, th button:focus-visible, a:focus-visible, .more:focus-visible { outline: 2px solid var(--s-full); outline-offset: 2px; }
+input[type="range"] { width: 84px; accent-color: var(--ink); }
+output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 3ch; }
+
+.figure { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; padding: 16px 16px 10px; position: relative; min-width: 0; }
+.figure svg { display: block; width: 100%; height: auto; overflow: visible; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--ink-2); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 12px; height: 12px; }
+.axis text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.axis line { stroke: var(--grid); }
+.axis .base { stroke: var(--axis); }
+.axis-title { fill: var(--muted); font-size: 11px; }
+.curve { fill: none; stroke: var(--curve); stroke-width: 2; }
+.curve.ghost { stroke-dasharray: 4 4; opacity: 0.5; }
+.series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.series-label { font-size: 12px; fill: var(--ink-2); }
+.crosshair { stroke: var(--axis); stroke-width: 1; }
+.pt { stroke: var(--surface); stroke-width: 1.5; }
+.pt.est { fill-opacity: 0.35; stroke-width: 1.2; }
+.pt.hot { stroke: var(--ink); stroke-width: 2; }
+.flag-ring { fill: none; stroke: var(--flag); stroke-width: 1.5; }
+.flag-label { fill: var(--flag); font-size: 12px; font-weight: 600; }
+.af-ring { fill: none; stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 3 2; }
+.af-label { fill: var(--good); font-size: 12px; font-weight: 600; }
+.tip {
+  position: absolute; pointer-events: none; z-index: 4; min-width: 200px; max-width: 290px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16); padding: 9px 11px; font-size: 13px; line-height: 1.45;
+}
+.tip b { font-size: 14px; }
+.tip .row { display: flex; justify-content: space-between; gap: 12px; color: var(--ink-2); }
+.tip .row span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.tip .warn { color: var(--flag); font-weight: 600; margin-top: 4px; }
+.tip .ok { color: var(--good); font-weight: 600; margin-top: 4px; }
+.note { font-size: 13px; color: var(--muted); max-width: none; }
+.callout { display: flex; gap: 10px; align-items: baseline; font-size: 14px; color: var(--ink-2); border-left: 2px solid var(--flag); padding: 2px 0 2px 12px; }
+.callout b { color: var(--flag); }
+
+.bars { display: grid; grid-template-columns: minmax(130px, 210px) 1fr; gap: 6px 14px; align-items: center; font-size: 13px; }
+.bars .lab { color: var(--ink-2); }
+.bars .lab small { color: var(--muted); }
+.bars .track { position: relative; height: 18px; }
+.bars .bar { position: absolute; top: 3px; height: 12px; border-radius: 0 4px 4px 0; background: var(--s-full); }
+.bars .bar.neg { border-radius: 4px 0 0 4px; background: var(--s-part); }
+.bars .zero { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--axis); }
+.bars .val { position: absolute; top: 0; font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bars .val.na { color: var(--muted); font-style: italic; }
+
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child, th.l, td.l { text-align: left; }
+th { position: sticky; top: 0; background: var(--surface); font-weight: 600; color: var(--ink-2); }
+th button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+th button[aria-sort]::after { content: " ↓"; color: var(--muted); }
+th button[aria-sort="ascending"]::after { content: " ↑"; }
+tbody tr:hover { background: var(--wash); }
+td a { color: var(--ink); text-decoration-color: var(--axis); }
+.good { color: var(--good); }
+.bad { color: var(--bad); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.pill { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--ring); color: var(--ink-2); margin-left: 4px; }
+.pill.flag { color: var(--flag); border-color: currentColor; }
+.pill.ok { color: var(--good); border-color: currentColor; }
+.note-icon { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--muted); cursor: help; }
+.note-icon:hover, .note-icon:focus-visible { color: var(--ink); }
+.note-icon svg { width: 14px; height: 14px; }
+.pill.under { background: var(--s-full); border-color: var(--s-full); color: var(--surface); }
+.pill.over { background: var(--s-part); border-color: var(--s-part); color: var(--surface); }
+.dealers { display: grid; grid-template-columns: minmax(150px, 230px) 1fr; gap: 4px 14px; align-items: center; font-size: 13px; }
+.dealers .lab { color: var(--ink-2); }
+.dealers .lab small { color: var(--muted); display: block; }
+.dealers .track { position: relative; height: 26px; }
+.dealers .bar { position: absolute; top: 8px; height: 10px; }
+.dealers .bar.under { background: var(--s-full); border-radius: 4px 0 0 4px; }
+.dealers .bar.over { background: var(--s-part); border-radius: 0 4px 4px 0; }
+.dealers .car { position: absolute; top: 10px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--muted); opacity: 0.55; }
+.dealers .zero { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--axis); }
+.dealers .val { position: absolute; top: 4px; font-size: 12px; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dealers .scale { position: relative; height: 16px; font-size: 11px; color: var(--muted); }
+.dealers .scale span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) { .dealers { grid-template-columns: 1fr; gap: 2px; } .dealers .lab { margin-top: 6px; } }
+.more { justify-self: start; font: inherit; font-size: 13px; background: none; border: 1px solid var(--ring); color: var(--ink); border-radius: 999px; padding: 5px 14px; cursor: pointer; }
+.empty { border: 1px dashed var(--axis); border-radius: 12px; padding: 18px; color: var(--ink-2); display: grid; gap: 6px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.grid2 > div { display: grid; gap: 8px; min-width: 0; align-content: start; }
+details { color: var(--ink-2); font-size: 14px; }
+details summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
+@media (max-width: 560px) {
+  main { padding-inline: 16px; }
+  .bars { grid-template-columns: 1fr; gap: 2px; }
+  .bars .track { margin-bottom: 8px; }
+}
+</style>
+
+<main>
+  <header>
+    <div class="eyebrow">UK approved pre-owned · Polestar 2</div>
+    <h1>Where the depreciation has already been paid</h1>
+    <p class="lede" id="lede"></p>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <section aria-label="Key findings">
+    <div class="verdict" id="verdict"></div>
+  </section>
+
+  <div class="controls" role="group" aria-label="Chart settings">
+    <div class="ctl"><span>Motor</span><div class="chips" id="motor-chips"></div></div>
+    <div class="ctl"><label for="hold">Keep for</label><input type="range" id="hold" min="1" max="6" step="1" value="4"><output id="hold-out" for="hold"></output></div>
+    <div class="ctl"><label for="mpy">Miles/yr</label><input type="range" id="mpy" min="4000" max="16000" step="1000" value="8000"><output id="mpy-out" for="mpy"></output></div>
+  </div>
+
+  <section>
+    <h2>Asking price against age</h2>
+    <p id="curve-text"></p>
+    <div id="odd-callout"></div>
+    <div class="figure" id="fig-price"></div>
+    <p class="note">The line is the typical Polestar asking price for this motor with Plus, Pilot and Climate, driven the miles a year set above. Dots above the line are priced high for their spec, dots below are cheap. A red ring marks a car missing packs that almost every car of its model year has; a dashed green ring marks a car declared accident-free.</p>
+  </section>
+
+  <section>
+    <h2>What each car would cost you to own</h2>
+    <p id="hold-text"></p>
+    <div class="figure" id="fig-hold"></div>
+    <p class="note">Cost per year = asking price minus the typical asking price for the same car, with the same packs, when it's that much older and has done those miles, divided by the years kept. It uses retail asking prices, so what you'd get selling privately or in part-exchange will be lower. Depreciation only: not charging, insurance or finance. Faded dots, a dashed line and a * in the table mark estimates where selling the car means guessing prices for cars older than any on sale today (about 5½ years), so the longer you keep it, the more of them there are. Treat those as rough.</p>
+  </section>
+
+  <section>
+    <h2>Best buys right now</h2>
+    <p>Listed cars for the selected motor, cheapest to own first. Click a column to re-sort.</p>
+    <div class="controls-row" style="display:flex;flex-wrap:wrap;gap:10px 22px">
+      <div class="ctl"><span>Model year</span><div class="chips" id="year-chips"></div></div>
+      <div class="ctl"><span>Packs</span><div class="chips" id="tier-chips"></div></div>
+    </div>
+    <div class="table-wrap"><table id="buys"></table></div>
+    <button class="more" id="more" type="button"></button>
+  </section>
+
+  <section>
+    <h2>Dealer pricing habits</h2>
+    <p id="dealer-text"></p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px 22px">
+      <div class="ctl"><span>Model year</span><div class="chips" id="dealer-year-chips"></div></div>
+      <div class="ctl"><span>Packs</span><div class="chips" id="dealer-tier-chips"></div></div>
+    </div>
+    <div class="figure" id="dealers"></div>
+    <p class="note">Each dot is one listed car, all motors, placed by how far its price is from typical for its age, mileage, motor and packs. The bar is the dealer's median. Dealers with fewer than 5 cars are left out. The model year and pack filters are shared with the best buys table.</p>
+  </section>
+
+  <section>
+    <h2>What packs and specs are worth</h2>
+    <p id="prem-text"></p>
+    <div class="figure"><div class="bars" id="prem"></div></div>
+    <p class="note" id="prem-note"></p>
+  </section>
+
+  <section>
+    <h2>How quickly each spec sells</h2>
+    <p id="speed-text"></p>
+    <div class="figure"><div class="bars" id="speed"></div></div>
+    <div id="sold"></div>
+  </section>
+
+  <section>
+    <h2>How the market is moving</h2>
+    <p id="trend-text"></p>
+    <div id="trends"></div>
+  </section>
+
+  <section>
+    <details>
+      <summary>How this is worked out, and its limits</summary>
+      <ul>
+        <li>The only source is Polestar UK's approved pre-owned site, read from the same API as its search page. Prices are dealer asking prices, not what cars sold for, and other dealers and private sales aren't included.</li>
+        <li>"Typical price" comes from a regression of log asking price on age (curved, so early months count for more), mileage, motor, Plus, Pilot, Pilot lite, Pro, Climate, and whether the car has the 2024-on 82 kWh powertrain. It is refitted every time this page is built.</li>
+        <li>A pack can't be worth less than nothing. If the data gives a pack a negative value, which happens when too few cars differ by it, the pack is left out and shown as not measurable yet.</li>
+        <li>Every MY2025 car has Plus and Pilot, and every MY2026-27 car has Climate as well, so pack values are learnt from older cars where they vary. Climate exists almost only on young cars, so its value can't be separated from age until those cars get older.</li>
+        <li>The price curve compares cars of different ages on sale today. It doesn't follow individual cars over years. The whole curve may drift down, so real future losses could be larger, most of all for young cars. The trend charts show whether that drift is happening.</li>
+        <li>Days listed count from the car's first publish date in Polestar's status history, so a re-listed car keeps its full time on sale. "Re-listed" means the car was marked sold and then came back on sale. A car that leaves the site may have been reserved or withdrawn rather than sold.</li>
+        <li>"Accident-free" is shown only when it's declared. Only one car has it, a long-listed car with a hand-written dealer note, so the box looks to be ticked by hand and almost never. A car without it isn't suspect.</li>
+        <li>"Polestar direct" is stock sold by Polestar Automotive UK itself (marked as an internal partner in the data), not by a retailer. "Ex-demo" and "service loan" come from dealers' own stock notes, which only some dealers fill in.</li>
+        <li>"Dealer" price is a field Polestar sets on a few cars. When it's above the asking price it is probably the price before a cut. The recorder keeps its history so that can be checked.</li>
+        <li>A reserved car drops off the site. "Reserved and released" counts reservations that ended with the car going back on sale; "re-listed" counts orders that fell away.</li>
+        <li>Trends are rebuilt from the recorded history: when each car appeared, every price change, and when it left or came back. Mileage is only stored as its latest value, so past ages use today's mileage.</li>
+      </ul>
+    </details>
+  </section>
+</main>
+
+<script id="market-data" type="application/json">__MARKET_DATA__</script>
+<script>
+(() => {
+  const DATA = JSON.parse(document.getElementById("market-data").textContent);
+  const DAY = 864e5, MONTH = 30.44 * DAY;
+  const NOW = new Date(DATA.generated);
+  const STARTED = new Date(DATA.started);
+  const gbp = (n) => "£" + Math.round(n).toLocaleString("en-GB");
+  const gbpK = (n) => "£" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
+  const pct = (n) => (n > 0 ? "+" : "") + (n * 100).toFixed(1) + "%";
+  const median = (xs) => { const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : NaN; };
+  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const listJoin = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+  const fmtDate = (d) => d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+  const MOTORS = [
+    { key: "LRS", label: "LR Single", test: (m) => /Long range Single/i.test(m) },
+    { key: "LRD", label: "LR Dual", test: (m) => /Long range Dual/i.test(m) && !/Performance/i.test(m) },
+    { key: "PERF", label: "Performance", test: (m) => /Performance/i.test(m) },
+    { key: "SR", label: "Standard range", test: (m) => /Standard range/i.test(m) },
+  ];
+  const TIERS = [
+    { key: "full", label: "Plus + Pilot", color: "var(--s-full)", shape: "circle" },
+    { key: "part", label: "One pack", color: "var(--s-part)", shape: "square" },
+    { key: "none", label: "No packs", color: "var(--s-none)", shape: "triangle" },
+  ];
+  const tierOf = (k) => TIERS.find((t) => t.key === k);
+  // Model-year groups for the trend charts, oldest first (matches the ordinal ramp).
+  const MY_GROUPS = [
+    { label: "MY2021-23", color: "var(--o1)", test: (y) => y <= 2023 },
+    { label: "MY2024-25", color: "var(--o2)", test: (y) => y === 2024 || y === 2025 },
+    { label: "MY2026", color: "var(--o3)", test: (y) => y === 2026 },
+    { label: "MY2027", color: "var(--o4)", test: (y) => y >= 2027 },
+  ];
+
+  // ---- rows -------------------------------------------------------------
+  const cars = DATA.cars.map((c) => {
+    const listed = !c.gone_since;
+    const ref = listed ? NOW : new Date(c.gone_since);
+    const reg = new Date(c.registered || c.listed_since || c.first_seen);
+    const motor = MOTORS.find((m) => m.test(c.motor || "")) || MOTORS[0];
+    const packs = c.packages || [];
+    const has = { Plus: !!c.plus, Pilot: !!c.pilot, Climate: packs.includes("Climate") };
+    return {
+      ...c, listed, reg, has,
+      price: c.prices[c.prices.length - 1][1],
+      firstPrice: c.prices[0][1],
+      motorKey: motor.key, motorLabel: motor.label,
+      tier: c.plus && c.pilot ? "full" : c.plus || c.pilot || c.pilot_lite ? "part" : "none",
+      packs: [has.Plus && "Plus", has.Pilot && "Pilot", c.pilot_lite && "Pilot lite", has.Climate && "Climate", packs.includes("Pro") && "Pro"].filter(Boolean).join(" + ") || "No packs",
+      pro: packs.includes("Pro"),
+      climate: has.Climate,
+      age: Math.max(0, (ref - reg) / MONTH),
+      daysListed: Math.max(0, (ref - new Date(c.listed_since || c.published || c.first_seen)) / DAY),
+      relisted: c.relisted ?? c.fallen_through ?? 0,
+      released: c.reservations_released ?? 0,
+      accidentFree: !!c.accident_free,
+      dealerPrice: (c.dealer_prices || []).length ? c.dealer_prices[c.dealer_prices.length - 1][1] : null,
+      arrival: c.arrival && new Date(c.arrival) > NOW ? new Date(c.arrival) : null,
+      direct: !!c.polestar_direct,
+      tag: c.history_tag || null,
+      note: c.dealer_note || null,
+      dealer: (c.location || "?").replace(/^Polestar /, "").replace(/\s*-\s*Pre-owned$/i, ""),
+      gen2: c.model_year >= 2024,
+      url: DATA.detailUrl.replace("{id}", c.id),
+    };
+  });
+  const listed = cars.filter((c) => c.listed);
+  const gone = cars.filter((c) => !c.listed);
+
+  // Packs that almost every car of a model year has; a car without one is an unusual spec.
+  const usualPacks = {};
+  for (const y of new Set(listed.map((r) => r.model_year))) {
+    const cohort = listed.filter((r) => r.model_year === y);
+    if (cohort.length < 5) continue;
+    usualPacks[y] = ["Plus", "Pilot", "Climate"].filter((p) => cohort.filter((r) => r.has[p]).length / cohort.length >= 0.8);
+  }
+  for (const r of cars) r.missing = (usualPacks[r.model_year] || []).filter((p) => !r.has[p]);
+  const oddText = (r) => `MY${r.model_year} without ${listJoin(r.missing)}`;
+
+  // ---- price model --------------------------------------------------------
+  const FEATURES = [
+    { name: "base", f: () => 1 },
+    { name: "age (curved)", f: (r) => Math.log1p(r.age) },
+    { name: "age (years)", f: (r) => r.age / 12 },
+    { name: "10,000 more miles", f: (r) => r.miles / 1e4 },
+    { name: "Long range Dual motor", f: (r) => +(r.motorKey === "LRD") },
+    { name: "Dual motor Performance", f: (r) => +(r.motorKey === "PERF") },
+    { name: "Standard range", f: (r) => +(r.motorKey === "SR") },
+    { name: "Plus pack", f: (r) => +!!r.plus, pack: true },
+    { name: "Pilot pack", f: (r) => +!!r.pilot, pack: true },
+    { name: "Pilot lite", f: (r) => +!!r.pilot_lite, pack: true },
+    { name: "Pro pack", f: (r) => +!!r.pro, pack: true },
+    { name: "Climate pack", f: (r) => +!!r.climate, pack: true },
+    { name: "2024-on powertrain", f: (r) => +r.gen2 },
+  ];
+  const FI = Object.fromEntries(FEATURES.map((f, i) => [f.name, i]));
+  const vec = (r) => FEATURES.map((x) => x.f(r));
+  function leastSquares(X, y, ridge = 1e-6) {
+    const k = X[0].length;
+    const A = Array.from({ length: k }, (_, i) => Array.from({ length: k }, (_, j) => X.reduce((s, r) => s + r[i] * r[j], 0) + (i === j && i > 0 ? ridge : 0)));
+    const b = Array.from({ length: k }, (_, i) => X.reduce((s, r, n) => s + r[i] * y[n], 0));
+    for (let c = 0; c < k; c++) {
+      let p = c;
+      for (let r = c + 1; r < k; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+      [A[c], A[p]] = [A[p], A[c]]; [b[c], b[p]] = [b[p], b[c]];
+      for (let r = 0; r < k; r++) {
+        if (r === c || !A[c][c]) continue;
+        const f = A[r][c] / A[c][c];
+        for (let j = c; j < k; j++) A[r][j] -= f * A[c][j];
+        b[r] -= f * b[c];
+      }
+    }
+    return b.map((v, i) => (A[i][i] ? v / A[i][i] : 0));
+  }
+  // Fit log price; a pack that comes out negative is dropped (worth 0) and the rest refitted.
+  function fitModel(rows) {
+    const vecs = rows.map(vec), y = rows.map((r) => Math.log(r.price));
+    const active = FEATURES.map(() => true), dropped = new Set();
+    for (;;) {
+      const idx = FEATURES.map((_, i) => i).filter((i) => active[i] && vecs.some((v) => v[i] !== vecs[0][i] || i === 0));
+      const sub = leastSquares(vecs.map((v) => idx.map((i) => v[i])), y);
+      const coef = FEATURES.map(() => 0); idx.forEach((i, j) => (coef[i] = sub[j]));
+      const worst = idx.filter((i) => FEATURES[i].pack && coef[i] < 0).sort((a, b) => coef[a] - coef[b])[0];
+      if (worst === undefined) {
+        FEATURES.forEach((f, i) => { if (f.pack && !idx.includes(i)) dropped.add(i); });
+        const resid = vecs.map((v, n) => y[n] - v.reduce((s, x, i) => s + x * coef[i], 0));
+        const mean = y.reduce((a, b) => a + b, 0) / y.length;
+        const sse = resid.reduce((s, e) => s + e * e, 0);
+        return { coef, dropped, rmse: Math.sqrt(sse / y.length), r2: 1 - sse / y.reduce((s, v) => s + (v - mean) ** 2, 0) };
+      }
+      active[worst] = false;
+    }
+  }
+  const model = fitModel(listed);
+  const predict = (m, r) => Math.exp(vec(r).reduce((s, x, i) => s + x * m.coef[i], 0));
+  const typical = (r) => predict(model, r);
+  const maxAge = Math.max(...listed.map((r) => r.age));
+  for (const r of cars) { r.typical = typical(r); r.vsTypical = r.price / r.typical - 1; }
+
+  // Each dealer's pricing habit: median of its listed cars' price vs typical (all motors),
+  // for the model years and packs picked in the filters.
+  let DEALERS = new Map();
+  const inFilters = (r) => r.model_year >= state.minYear && state.tiers.has(r.tier);
+  function computeDealers() {
+    const by = new Map();
+    for (const r of listed.filter(inFilters)) { if (!by.has(r.dealer)) by.set(r.dealer, []); by.get(r.dealer).push(r); }
+    return new Map([...by].map(([name, rs]) => [name, {
+      name, rs, n: rs.length, med: median(rs.map((r) => r.vsTypical)),
+      under: rs.filter((r) => r.vsTypical < -0.03).length / rs.length,
+      days: median(rs.map((r) => r.daysListed)),
+    }]));
+  }
+  const habit = (r) => { const d = DEALERS.get(r.dealer); return d && d.n >= 5 ? d : null; };
+  const habitPill = (r) => {
+    const d = habit(r);
+    if (!d) return `<span class="pill" title="Too few cars to judge this dealer">few cars</span>`;
+    const cls = d.med <= -0.02 ? "under" : d.med >= 0.02 ? "over" : "";
+    return `<span class="pill ${cls}" title="${esc(d.name)} prices a median ${esc(pct(d.med))} vs typical across ${d.n} cars">${pct(d.med)}</span>`;
+  };
+
+  const refCar = (motorKey, age, mpy) => ({ motorKey, age, miles: Math.max(10, (age * mpy) / 12), plus: true, pilot: true, pilot_lite: false, pro: false, climate: true, gen2: true });
+
+  // ---- state ---------------------------------------------------------------
+  const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("pv:" + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("pv:" + k, JSON.stringify(v)); } catch {} } };
+  const state = {
+    motor: store.get("motor", "LRS"),
+    hold: store.get("hold", 4),
+    mpy: store.get("mpy", 8000),
+    tiers: new Set(store.get("tiers", ["full", "part", "none"])),
+    minYear: store.get("minYear", 2024),
+    sort: { key: "costYr", dir: 1 },
+    limit: 20,
+  };
+  if (!MOTORS.some((m) => m.key === state.motor)) state.motor = "LRS";
+
+  function ownership(r) {
+    const N = state.hold;
+    const later = { ...r, age: r.age + N * 12, miles: r.miles + N * state.mpy };
+    const resale = typical(later);
+    return { costYr: (r.price - resale) / N, resale, extrapolated: later.age > maxAge + 3 };
+  }
+
+  // ---- svg helpers -----------------------------------------------------------
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+  function niceTicks(lo, hi, n = 5) {
+    const step0 = (hi - lo) / n || 1, mag = 10 ** Math.floor(Math.log10(step0));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= step0);
+    const ticks = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(6));
+    return ticks;
+  }
+  function shapePath(shape, x, y, s) {
+    if (shape === "square") return `M${x - s * 0.85},${y - s * 0.85}h${s * 1.7}v${s * 1.7}h${-s * 1.7}z`;
+    if (shape === "triangle") return `M${x},${y - s * 1.15}L${x + s * 1.05},${y + s * 0.8}L${x - s * 1.05},${y + s * 0.8}z`;
+    return `M${x - s},${y}a${s},${s} 0 1,0 ${s * 2},0a${s},${s} 0 1,0 ${-s * 2},0`;
+  }
+  const legendItem = (icon, text) => `<span><svg viewBox="-6 -6 12 12" aria-hidden="true">${icon}</svg>${text}</span>`;
+  function placeTip(tipEl, container, svg, x, y, sx) {
+    const rect = svg.getBoundingClientRect(), cr = container.getBoundingClientRect();
+    const left = x / sx + (rect.left - cr.left), top = y / sx + (rect.top - cr.top);
+    const tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
+    tipEl.style.left = Math.max(4, Math.min(cr.width - tw - 4, left + 14 + tw > cr.width ? left - tw - 14 : left + 14)) + "px";
+    tipEl.style.top = Math.max(4, top - th - 10 < 0 ? top + 14 : top - th - 10) + "px";
+  }
+  function frame(container, ariaLabel, maxH = 440) {
+    const W = Math.max(320, container.clientWidth - 32), H = Math.round(Math.min(maxH, Math.max(260, W * 0.5)));
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": ariaLabel }, container);
+    return { svg, W, H };
+  }
+  function yAxis(svg, m, W, yv, lo, hi, fmt) {
+    const ax = el("g", { class: "axis" }, svg);
+    for (const t of niceTicks(lo, hi, 5)) {
+      el("line", { x1: m.l, x2: W - m.r, y1: yv(t), y2: yv(t), class: t === 0 ? "base" : "" }, ax);
+      el("text", { x: m.l - 8, y: yv(t) + 4, "text-anchor": "end" }, ax).textContent = fmt(t);
+    }
+    return ax;
+  }
+
+  function scatter(container, { points, yOf, yFmt, yTitle, curves = [], yZero = false, tip }) {
+    const anyOdd = points.some((p) => p.missing.length);
+    container.innerHTML = `<div class="legend">${TIERS.map((t) => legendItem(`<path d="${shapePath(t.shape, 0, 0, 4.5)}" fill="${t.color}"/>`, t.label)).join("")}
+      ${legendItem(`<path d="M-6,0H6" stroke="var(--curve)" stroke-width="2"/>`, "Typical price, Plus + Pilot + Climate")}
+      ${anyOdd ? legendItem(`<circle r="5" class="flag-ring"/>`, "Unusual spec for its year") : ""}
+      ${points.some((p) => p.est) ? legendItem(`<path d="${shapePath("circle", 0, 0, 4.5)}" fill="var(--muted)" fill-opacity="0.35" stroke="var(--muted)" stroke-width="1.2"/>`, "Faded: rough estimate") : ""}
+      ${points.some((p) => p.accidentFree) ? legendItem(`<circle r="5" class="af-ring"/>`, "Declared accident-free") : ""}</div>`;
+    const { svg, W, H } = frame(container, yTitle + " by age for each listed car");
+    const m = { l: 52, r: 16, t: 10, b: 36 };
+    const xMax = Math.max(12, Math.ceil(Math.max(...points.map((p) => p.age), 0) / 6) * 6 + 2);
+    const ys = points.map(yOf).concat(curves.flatMap((c) => c.pts.filter(([a]) => a <= xMax).map(([, v]) => v)));
+    let yLo = Math.min(...ys), yHi = Math.max(...ys); const pad = (yHi - yLo) * 0.06 || 1000;
+    yLo = yZero ? Math.min(0, yLo - pad) : yLo - pad; yHi += pad;
+    const xs = (a) => m.l + (a / xMax) * (W - m.l - m.r);
+    const yv = (v) => H - m.b - ((v - yLo) / (yHi - yLo)) * (H - m.t - m.b);
+    const ax = yAxis(svg, m, W, yv, yLo, yHi, yFmt);
+    el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "base" }, ax);
+    for (let a = 0; a <= xMax; a += xMax > 48 ? 12 : 6) {
+      el("text", { x: xs(a), y: H - m.b + 16, "text-anchor": "middle" }, ax).textContent = a === 0 ? "new" : a % 12 === 0 ? `${a / 12}y` : `${a}m`;
+    }
+    el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-title" }, svg).textContent = "age since first registration →";
+    for (const c of curves) {
+      const pts = c.pts.filter(([a]) => a <= xMax);
+      const solid = pts.filter(([a]) => a <= c.solidTo), ghost = pts.filter(([a]) => a >= c.solidTo);
+      const d = (ps) => ps.map(([a, v], i) => `${i ? "L" : "M"}${xs(a).toFixed(1)},${yv(v).toFixed(1)}`).join("");
+      if (solid.length > 1) el("path", { d: d(solid), class: "curve" }, svg);
+      if (ghost.length > 1) el("path", { d: d(ghost), class: "curve ghost" }, svg);
+    }
+    const g = el("g", {}, svg);
+    const drawn = points.map((p) => {
+      const t = tierOf(p.tier), x = xs(p.age), y = yv(yOf(p));
+      const n = el("path", { d: shapePath(t.shape, x, y, 4.6), fill: t.color, class: "pt" + (p.est ? " est" : "") }, g);
+      if (p.est) n.setAttribute("stroke", t.color);
+      return { p, x, y, n };
+    });
+    // Unusual specs: a ring around the mark plus a direct label (the first few).
+    const odd = drawn.filter((d) => d.p.missing.length);
+    const fl = el("g", {}, svg);
+    odd.forEach((d, i) => {
+      el("circle", { cx: d.x, cy: d.y, r: 9, class: "flag-ring" }, fl);
+      if (i < 4) {
+        const right = d.x < W * 0.65;
+        el("text", { x: d.x + (right ? 14 : -14), y: d.y + 4, "text-anchor": right ? "start" : "end", class: "flag-label" }, fl).textContent = oddText(d.p);
+      }
+    });
+    drawn.filter((d) => d.p.accidentFree).forEach((d) => {
+      el("circle", { cx: d.x, cy: d.y, r: d.p.missing.length ? 13 : 9, class: "af-ring" }, fl);
+      const right = d.x < W * 0.65;
+      el("text", { x: d.x + (right ? 16 : -16), y: d.y - 10, "text-anchor": right ? "start" : "end", class: "af-label" }, fl).textContent = "Accident-free";
+    });
+    const tipEl = document.createElement("div"); tipEl.className = "tip"; tipEl.hidden = true; container.appendChild(tipEl);
+    let hot = null;
+    const move = (ev) => {
+      const rect = svg.getBoundingClientRect(), sx = W / rect.width;
+      const px = (ev.clientX - rect.left) * sx, py = (ev.clientY - rect.top) * sx;
+      let best = null, bd = 18 * sx;
+      for (const d of drawn) { const dist = Math.hypot(d.x - px, d.y - py); if (dist < bd) { bd = dist; best = d; } }
+      if (hot && hot !== best) hot.n.classList.remove("hot");
+      hot = best;
+      if (!best) { tipEl.hidden = true; return; }
+      best.n.classList.add("hot"); g.appendChild(best.n);
+      tipEl.innerHTML = tip(best.p); tipEl.hidden = false;
+      placeTip(tipEl, container, svg, best.x, best.y, sx);
+    };
+    svg.addEventListener("pointermove", move);
+    svg.addEventListener("pointerdown", move);
+    svg.addEventListener("pointerleave", () => { tipEl.hidden = true; if (hot) hot.n.classList.remove("hot"); hot = null; });
+  }
+
+  // Multi-series line chart over dates, with a crosshair tooltip.
+  function lineChart(container, { series, yFmt, title, yZero = false }) {
+    container.innerHTML = `<h3>${esc(title)}</h3><div class="legend">${series.map((s) => legendItem(`<path d="M-6,0H6" stroke="${s.color}" stroke-width="2.5"/>`, esc(s.label))).join("")}</div>`;
+    const { svg, W, H } = frame(container, title, 300);
+    const m = { l: 52, r: 74, t: 10, b: 28 };
+    const all = series.flatMap((s) => s.pts.filter(([, v]) => Number.isFinite(v)));
+    if (!all.length) return;
+    const t0 = Math.min(...all.map(([t]) => t)), t1 = Math.max(...all.map(([t]) => t));
+    let lo = Math.min(...all.map(([, v]) => v)), hi = Math.max(...all.map(([, v]) => v));
+    const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.05 || 1;
+    lo = yZero ? 0 : lo - pad; hi += pad;
+    const xs = (t) => m.l + ((t - t0) / (t1 - t0 || 1)) * (W - m.l - m.r);
+    const yv = (v) => H - m.b - ((v - lo) / (hi - lo)) * (H - m.t - m.b);
+    const ax = yAxis(svg, m, W, yv, lo, hi, yFmt);
+    el("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, class: "base" }, ax);
+    const span = (t1 - t0) / DAY, step = Math.max(1, Math.ceil(span / 6));
+    for (let t = t0; t <= t1 + 1; t += step * DAY) el("text", { x: xs(t), y: H - m.b + 16, "text-anchor": "middle" }, ax).textContent = fmtDate(new Date(t));
+    const labels = [];
+    for (const s of series) {
+      const pts = s.pts.filter(([, v]) => Number.isFinite(v));
+      if (!pts.length) continue;
+      el("path", { d: pts.map(([t, v], i) => `${i ? "L" : "M"}${xs(t).toFixed(1)},${yv(v).toFixed(1)}`).join(""), class: "series", stroke: s.color }, svg);
+      const [lt, lv] = pts[pts.length - 1];
+      labels.push({ y: yv(lv), x: xs(lt), text: s.label });
+    }
+    // Direct labels at line ends, nudged apart so they don't collide.
+    labels.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < labels.length; i++) labels[i].y = Math.max(labels[i].y, labels[i - 1].y + 14);
+    for (const l of labels) el("text", { x: l.x + 8, y: l.y + 4, class: "series-label" }, svg).textContent = l.text;
+    const cross = el("line", { y1: m.t, y2: H - m.b, class: "crosshair", visibility: "hidden" }, svg);
+    const tipEl = document.createElement("div"); tipEl.className = "tip"; tipEl.hidden = true; container.appendChild(tipEl);
+    const times = [...new Set(all.map(([t]) => t))].sort((a, b) => a - b);
+    const move = (ev) => {
+      const rect = svg.getBoundingClientRect(), sx = W / rect.width, px = (ev.clientX - rect.left) * sx;
+      const t = times.reduce((b, x) => (Math.abs(xs(x) - px) < Math.abs(xs(b) - px) ? x : b), times[0]);
+      cross.setAttribute("x1", xs(t)); cross.setAttribute("x2", xs(t)); cross.setAttribute("visibility", "visible");
+      tipEl.innerHTML = `<b>${new Date(t).toLocaleDateString("en-GB", { dateStyle: "medium" })}</b>` +
+        tipRows(series.map((s) => { const p = s.pts.find(([x]) => x === t); return [esc(s.label), p && Number.isFinite(p[1]) ? yFmt(p[1], true) : "–"]; }));
+      tipEl.hidden = false;
+      placeTip(tipEl, container, svg, xs(t), m.t + 20, sx);
+    };
+    svg.addEventListener("pointermove", move);
+    svg.addEventListener("pointerdown", move);
+    svg.addEventListener("pointerleave", () => { tipEl.hidden = true; cross.setAttribute("visibility", "hidden"); });
+  }
+
+  const tipRows = (rows) => rows.map(([k, v]) => `<div class="row"><span>${k}</span><span>${v}</span></div>`).join("");
+  const ageText = (a) => a < 1 ? "under a month" : a < 24 ? `${Math.round(a)} months` : `${(a / 12).toFixed(1)} years`;
+  function carTip(r, extra = []) {
+    return `<b>MY${r.model_year} ${esc(r.motorLabel)} · ${gbp(r.price)}</b>` + tipRows([
+      ["Packs", esc(r.packs)], ["Age", ageText(r.age)], ["Mileage", r.miles.toLocaleString("en-GB") + " mi"],
+      ["Typical price", `${gbp(r.typical)} (${pct(r.vsTypical)})`], ...extra,
+      ...(r.dealerPrice && r.dealerPrice !== r.price ? [["Dealer price", gbp(r.dealerPrice)]] : []),
+      ["Listed", `${Math.round(r.daysListed)} days` + (r.relisted ? `, re-listed ${r.relisted}×` : "")],
+      ...(r.released ? [["Reservations released", String(r.released)]] : []),
+      ...(r.arrival ? [["Arrives", fmtDate(r.arrival)]] : []),
+      ["Dealer", esc(r.dealer) + (r.direct ? " (Polestar direct)" : "") + (habit(r) ? ` (prices ${pct(habit(r).med)})` : "")],
+      ...(r.handover && r.handover !== r.location ? [["Collect from", esc(r.handover.replace(/^Polestar /, ""))]] : []),
+      ...(r.note ? [["Dealer note", (r.tag ? esc(r.tag) + ": " : "") + `“${esc(r.note)}”`]] : []),
+    ]) + (r.accidentFree ? `<div class="ok">Declared accident-free</div>` : "") + (r.missing.length ? `<div class="warn">Unusual spec: most MY${r.model_year}s have ${listJoin(r.missing)}</div>` : "");
+  }
+
+  // ---- sections ----------------------------------------------------------------
+  const motorCars = () => listed.filter((r) => r.motorKey === state.motor);
+  const motorLabel = () => MOTORS.find((m) => m.key === state.motor).label;
+
+  function renderHeader() {
+    const days = Math.round((NOW - STARTED) / DAY);
+    document.getElementById("lede").textContent =
+      `${listed.length} used Polestar 2s are on sale through Polestar UK. A price model fitted to their asking prices explains ${(model.r2 * 100).toFixed(0)}% of the differences between them, typically to within ±${(model.rmse * 100).toFixed(1)}%, using age, mileage, motor and packs. The rest of this page uses it to find which cars are cheapest to own.`;
+    document.getElementById("meta").textContent =
+      `Built ${NOW.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · history recorded since ${STARTED.toLocaleDateString("en-GB", { dateStyle: "medium" })} (${days} day${days === 1 ? "" : "s"}) · ${gone.length} car${gone.length === 1 ? "" : "s"} seen leaving the site`;
+  }
+
+  function renderVerdict() {
+    const k = state.motor, mpy = state.mpy, N = state.hold;
+    const f = (a) => typical(refCar(k, a, mpy));
+    const firstYear = f(0) - f(12), next3 = (f(12) - f(48)) / 3;
+    const costAt = (a) => (f(a) - f(a + N * 12)) / N;
+    const ages = Array.from({ length: 49 }, (_, a) => a);
+    const floor = Math.min(...ages.map(costAt));
+    // The earliest age where owning gets within 15% of the cheapest that's still possible.
+    const sweet = ages.find((a) => costAt(a) <= floor * 1.15);
+    const top = motorCars().map((r) => ({ r, o: ownership(r) })).sort((a, b) => a.o.costYr - b.o.costYr)[0];
+    document.getElementById("verdict").innerHTML = [
+      [gbp(firstYear), `lost in the first year by a ${motorLabel()} with Plus, Pilot and Climate`],
+      [gbp(next3) + " a year", "lost on average across years two to four"],
+      [`${sweet} months`, `age where owning for ${N} years gets within 15% of the lowest cost (${gbp(costAt(sweet))} a year vs ${gbp(costAt(0))} from new)`],
+      top ? [gbp(top.o.costYr) + " a year", `cheapest ${motorLabel()} to own: MY${top.r.model_year}, ${top.r.packs}, ${top.r.miles.toLocaleString("en-GB")} mi at ${gbp(top.r.price)}${top.o.extrapolated ? " (rough estimate)" : ""}`] : null,
+    ].filter(Boolean).map(([b, s]) => `<div><b class="num">${b}</b><span>${esc(s)}</span></div>`).join("");
+  }
+
+  function renderOddCallout() {
+    const odd = listed.filter((r) => r.missing.length);
+    document.getElementById("odd-callout").innerHTML = odd.length ? `<div class="callout"><b>${odd.length} unusual spec${odd.length > 1 ? "s" : ""}</b><span>${odd.map((r) =>
+      `${esc(r.motorLabel)} ${esc(oddText(r))} at ${gbp(r.price)}, ${pct(r.vsTypical)} vs typical`).join("; ")}. ${odd.some((r) => r.motorKey !== state.motor) ? "Switch motor above to see it on the chart." : ""}</span></div>` : "";
+  }
+
+  function renderPrice() {
+    const k = state.motor;
+    const f = (a) => typical(refCar(k, a, state.mpy));
+    const pts = []; for (let a = 0; a <= 84; a += 1) pts.push([a, f(a)]);
+    document.getElementById("curve-text").textContent =
+      `For a ${motorLabel()} with Plus, Pilot and Climate the typical asking price falls from ${gbp(f(0))} new to ${gbp(f(6))} at six months and ${gbp(f(12))} at a year. Over the next three years it loses a further ${gbp(f(12) - f(48))}. Most of the loss happens in the first year, then it slows sharply.`;
+    scatter(document.getElementById("fig-price"), {
+      points: motorCars(), yOf: (r) => r.price, yFmt: gbpK, yTitle: "Asking price",
+      curves: [{ pts, solidTo: maxAge }], tip: (r) => carTip(r),
+    });
+  }
+
+  function renderHold() {
+    const k = state.motor, N = state.hold;
+    const f = (a) => typical(refCar(k, a, state.mpy));
+    const pts = []; for (let a = 0; a <= 84; a += 1) pts.push([a, (f(a) - f(a + N * 12)) / N]);
+    const ms = motorCars().map((r) => { const own = ownership(r); return Object.assign(r, { own, est: own.extrapolated }); });
+    document.getElementById("hold-text").textContent =
+      `Bought new and kept ${N} year${N > 1 ? "s" : ""} at ${state.mpy.toLocaleString("en-GB")} miles a year, a ${motorLabel()} costs about ${gbp(pts[0][1])} a year in depreciation. Bought at 12 months it's ${gbp(pts[12][1])} a year, and at 30 months ${gbp(pts[30][1])}. Cars below the line are cheaper to own than their age suggests, usually because they're priced under typical.`;
+    scatter(document.getElementById("fig-hold"), {
+      points: ms, yOf: (r) => r.own.costYr, yFmt: gbpK, yTitle: "Depreciation per year", yZero: true,
+      curves: [{ pts, solidTo: Math.max(0, maxAge - N * 12) }],
+      tip: (r) => carTip(r, [[`Typical in ${N}y`, gbp(r.own.resale)], ["Cost a year", gbp(r.own.costYr)]]),
+    });
+  }
+
+  // Dealer's stock note as a small icon; the text shows on hover.
+  const noteIcon = (r) => {
+    const text = `Dealer note: ${r.tag ? r.tag + " – " : ""}“${r.note}”`;
+    return `<span class="note-icon" tabindex="0" role="img" title="${esc(text)}" aria-label="${esc(text)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.5v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M4.5 6h7M4.5 8.5h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>`;
+  };
+
+  const COLS = [
+    { key: "model_year", label: "MY", cls: "l", fmt: (r) => `<span class="dot" style="background:${tierOf(r.tier).color}"></span>${r.model_year}` },
+    { key: "packs", label: "Packs", cls: "l", fmt: (r) => esc(r.packs) + (r.missing.length ? `<span class="pill flag" title="Most MY${r.model_year}s have ${esc(listJoin(r.missing))}">no ${esc(listJoin(r.missing))}</span>` : "") + (r.accidentFree ? `<span class="pill ok" title="Polestar declares this car accident-free">accident-free</span>` : "") + (r.note ? noteIcon(r) : "") },
+    { key: "miles", label: "Miles", fmt: (r) => r.miles.toLocaleString("en-GB") },
+    { key: "age", label: "Age", fmt: (r) => r.age < 24 ? Math.round(r.age) + "m" : (r.age / 12).toFixed(1) + "y" },
+    { key: "price", label: "Price", fmt: (r) => gbp(r.price) + (r.price < r.firstPrice ? `<span class="pill good" title="Cut since recording began">−${gbp(r.firstPrice - r.price)}</span>` : "") + (r.dealerPrice && r.dealerPrice !== r.price ? `<span class="pill" title="Polestar's dealer price field; when above the asking price it's probably the price before a cut">dealer ${gbp(r.dealerPrice)}</span>` : "") },
+    { key: "vsTypical", label: "vs typical", fmt: (r) => `<span class="${r.vsTypical < -0.03 ? "good" : r.vsTypical > 0.05 ? "bad" : ""}">${pct(r.vsTypical)}</span>` },
+    { key: "costYr", label: "Cost/yr", fmt: (r) => gbp(r.own.costYr) + (r.own.extrapolated ? '<span title="Rough estimate: selling it means guessing prices past the oldest car on sale">*</span>' : "") },
+    { key: "daysListed", label: "Listed", fmt: (r) => Math.round(r.daysListed) + "d" + (r.relisted ? `<span class="pill" title="Marked sold, then came back on sale">re-listed ${r.relisted}×</span>` : "") + (r.arrival ? `<span class="pill" title="Listed before it reaches the dealer">arrives ${fmtDate(r.arrival)}</span>` : "") },
+    { key: "dealer", label: "Dealer", cls: "l", fmt: (r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.dealer)}</a>${habitPill(r)}${r.direct ? `<span class="pill" title="Sold by Polestar UK itself rather than a retailer">Polestar direct</span>` : ""}` },
+    { key: "exterior", label: "Colour", cls: "l", fmt: (r) => esc(r.exterior) },
+  ];
+  function renderTable() {
+    DEALERS = computeDealers();
+    const rows = motorCars().filter(inFilters).map((r) => { const own = ownership(r); return Object.assign(r, { own, costYr: own.costYr }); });
+    const { key, dir } = state.sort;
+    rows.sort((a, b) => (a[key] > b[key] ? 1 : a[key] < b[key] ? -1 : 0) * dir);
+    const t = document.getElementById("buys");
+    t.innerHTML = `<thead><tr>${COLS.map((c) => `<th class="${c.cls || ""}" scope="col"><button type="button" data-key="${c.key}" ${c.key === key ? `aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}>${c.label}</button></th>`).join("")}</tr></thead>
+      <tbody>${rows.slice(0, state.limit).map((r) => `<tr>${COLS.map((c) => `<td class="${c.cls || ""}">${c.fmt(r)}</td>`).join("")}</tr>`).join("") || `<tr><td class="l" colspan="${COLS.length}">No listed cars match these filters.</td></tr>`}</tbody>`;
+    t.querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
+      const k = b.dataset.key; state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : 1 }; renderTable();
+    }));
+    const more = document.getElementById("more");
+    more.hidden = rows.length <= 20;
+    more.textContent = state.limit < rows.length ? `Show all ${rows.length}` : "Show fewer";
+  }
+
+  function renderDealers() {
+    DEALERS = computeDealers();
+    const ds = [...DEALERS.values()].filter((d) => d.n >= 5).sort((a, b) => a.med - b.med);
+    // Scale to the spread of the cars (95th percentile, rounded up to 5%), clipping the odd outlier at the edge.
+    const spread = ds.flatMap((d) => d.rs.map((r) => Math.abs(r.vsTypical))).sort((a, b) => a - b);
+    const LIM = Math.min(0.3, Math.max(0.05, Math.ceil(spread[Math.floor(spread.length * 0.95)] * 20) / 20));
+    const pos = (v) => 50 + (Math.max(-LIM, Math.min(LIM, v)) / LIM) * 50;
+    const mineCount = (d) => d.rs.filter((r) => r.motorKey === state.motor).length;
+    document.getElementById("dealers").innerHTML = `<div class="dealers">
+      <div></div><div class="scale">${[-LIM, -LIM / 2, 0, LIM / 2, LIM].map((t) => `<span style="left:${pos(t)}%">${t === 0 ? "typical" : pct(t).replace(/\.0%$/, "%")}</span>`).join("")}</div>
+      ${ds.map((d) => {
+        const m = pos(d.med), under = d.med < 0;
+        const days = Math.round(d.days);
+        const direct = d.rs.some((r) => r.direct);
+        return `<div class="lab"><b class="num">${pct(d.med)}</b> ${esc(d.name)}${direct ? " (Polestar direct)" : ""}<small>${d.n} cars (${mineCount(d)} ${esc(motorLabel())}) · ${Math.round(d.under * 100)}% priced 3%+ under · median ${days} day${days === 1 ? "" : "s"} on sale</small></div>
+          <div class="track"><span class="zero" style="left:50%"></span>
+          <span class="bar ${under ? "under" : "over"}" style="left:${Math.min(m, 50)}%;width:${Math.max(Math.abs(m - 50), 0.4)}%"></span>
+          ${d.rs.map((r) => `<span class="car" style="left:${pos(r.vsTypical)}%" title="MY${r.model_year} ${esc(r.motorLabel)} ${gbp(r.price)} (${pct(r.vsTypical)})"></span>`).join("")}</div>`;
+      }).join("")}</div>`;
+    const cheap = ds.filter((d) => d.med <= -0.02), dear = ds.filter((d) => d.med >= 0.02);
+    document.getElementById("dealer-text").textContent =
+      `How each dealer prices against the typical price, with the model accounting for each car's age, mileage, motor and packs. ` +
+      (cheap.length ? `${listJoin(cheap.map((d) => d.name))} price${cheap.length > 1 ? "" : "s"} 2% or more under typical. ` : "") +
+      (dear.length ? `${listJoin(dear.map((d) => d.name))} price${dear.length > 1 ? "" : "s"} 2% or more over. ` : "") +
+      `The best buys table shows each dealer's median next to its name, in blue when it prices under and orange when over.`;
+  }
+
+  function renderPremiums() {
+    const ref = median(listed.map((r) => r.price));
+    const count = (f) => listed.filter(f).length;
+    const items = [
+      ["Plus pack", `${count((r) => r.plus && r.model_year < 2025)} of ${count((r) => r.model_year < 2025)} pre-2025 cars`],
+      ["Pilot pack", `${count((r) => r.pilot && r.model_year < 2025)} pre-2025 cars`],
+      ["Pilot lite", `${count((r) => r.pilot_lite)} cars`],
+      ["Climate pack", `${count((r) => r.climate && r.model_year < 2026)} cars before MY2026`],
+      ["Pro pack", `${count((r) => r.pro)} cars`],
+      ["2024-on powertrain", "82 kWh, rear-drive single motor"],
+      ["Long range Dual motor", `vs LR Single, ${count((r) => r.motorKey === "LRD")} cars`],
+      ["Dual motor Performance", `${count((r) => r.motorKey === "PERF")} cars`],
+      ["Standard range", `${count((r) => r.motorKey === "SR")} cars`],
+      ["10,000 more miles", "same age and spec"],
+    ].map(([name, n]) => ({ name, n, na: model.dropped.has(FI[name]), v: Math.exp(model.coef[FI[name]]) - 1 }));
+    // Longest bar leaves ~150px either side of the centre line for its value label.
+    const box = document.getElementById("prem");
+    const trackW = box.clientWidth > 560 ? box.clientWidth - 224 : box.clientWidth;
+    const maxBar = Math.max(10, 50 - (150 / Math.max(trackW, 1)) * 100);
+    const lim = (Math.max(...items.map((d) => Math.abs(d.v))) * 50) / maxBar, zero = 50;
+    box.innerHTML = items.map((d) => {
+      if (d.na) return `<div class="lab">${esc(d.name)}<br><small>${esc(d.n)}</small></div><div class="track"><span class="zero" style="left:${zero}%"></span><span class="val na" style="left:${zero + 1}%">not measurable yet</span></div>`;
+      const w = (Math.abs(d.v) / lim) * 50, neg = d.v < 0;
+      const left = neg ? zero - w : zero;
+      const valPos = neg ? `right:${100 - left + 1}%` : `left:${zero + w + 1}%`;
+      return `<div class="lab">${esc(d.name)}<br><small>${esc(d.n)}</small></div>
+        <div class="track"><span class="zero" style="left:${zero}%"></span><span class="bar ${neg ? "neg" : ""}" style="left:${left}%;width:${Math.max(w, 0.4)}%"></span>
+        <span class="val" style="${valPos}">${pct(d.v)} · ${d.v < 0 ? "−" : "+"}${gbp(Math.abs(d.v) * ref)}</span></div>`;
+    }).join("");
+    const v = (name) => model.dropped.has(FI[name]) ? "nothing measurable" : pct(Math.exp(model.coef[FI[name]]) - 1);
+    document.getElementById("prem-text").textContent =
+      `Each bar is how much a feature moves the asking price with everything else held equal, in pounds at the median price of ${gbp(ref)}. The market barely pays for Pilot (${v("Pilot pack")}) and a little more for Plus (${v("Plus pack")}). Going from an older car without packs to a newer one with them mostly means paying for the newer car's age, not for the packs.`;
+    document.getElementById("prem-note").textContent =
+      "Every MY2025 car has Plus and Pilot, and every MY2026-27 car has Climate too, so pack values come from older cars where packs vary. Climate is on too few older cars to separate from age. Its real value is probably above zero, which means projected resale for MY2026-27 cars is conservative.";
+  }
+
+  function renderSpeed() {
+    const groups = new Map();
+    for (const r of listed) {
+      const k = `MY${r.model_year} ${r.motorLabel}`;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(r);
+    }
+    const segs = [...groups].filter(([, rs]) => rs.length >= 4).map(([k, rs]) => ({
+      k, n: rs.length, med: median(rs.map((r) => r.daysListed)), stale: rs.filter((r) => r.daysListed > 60).length,
+      relisted: rs.filter((r) => r.relisted).length, mine: rs[0].motorKey === state.motor,
+    })).sort((a, b) => b.med - a.med);
+    const max = Math.max(...segs.map((s) => s.med)) * 1.3;
+    document.getElementById("speed").innerHTML = segs.map((s) => `
+      <div class="lab">${s.mine ? "<b>" : ""}${esc(s.k)}${s.mine ? "</b>" : ""}<br><small>${s.n} listed · ${s.stale} over 60 days · ${s.relisted} re-listed</small></div>
+      <div class="track"><span class="bar" style="left:0;width:${(s.med / max) * 100}%;${s.mine ? "" : "opacity:.45"}"></span>
+      <span class="val" style="left:${(s.med / max) * 100 + 1}%">${Math.round(s.med)} days</span></div>`).join("");
+    const stale = motorCars().filter((r) => r.daysListed > 60);
+    document.getElementById("speed-text").textContent =
+      `Median days on sale for each segment's current cars (segments with 4 or more), counted from first publish, so re-listed cars keep their full time. ${stale.length} ${motorLabel()}s have been on sale for over 60 days. Those are the ones to negotiate on and the most likely to be cut.`;
+
+    const box = document.getElementById("sold");
+    if (!gone.length) {
+      box.innerHTML = `<div class="empty"><h3>Sales will appear here</h3><p>Recording started ${STARTED.toLocaleDateString("en-GB", { dateStyle: "long" })}. When a car leaves the site, its time on sale and last asking price will be listed here.</p></div>`;
+      return;
+    }
+    const recent = gone.filter((r) => (NOW - new Date(r.gone_since)) / DAY <= 30);
+    const bySeg = new Map();
+    for (const r of gone) { const k = `MY${r.model_year} ${r.motorLabel}`; if (!bySeg.has(k)) bySeg.set(k, []); bySeg.get(k).push(r); }
+    box.innerHTML = `<h3>Left the site (${gone.length}, ${recent.length} in the last 30 days)</h3>
+      <div class="table-wrap"><table><thead><tr><th>Segment</th><th>Cars</th><th>Median days on sale</th><th>Median last price</th><th>vs typical</th><th>Had a price cut</th></tr></thead><tbody>
+      ${[...bySeg].sort((a, b) => b[1].length - a[1].length).map(([k, rs]) => `<tr><td>${esc(k)}</td><td>${rs.length}</td><td>${Math.round(median(rs.map((r) => r.daysListed)))}</td><td>${gbp(median(rs.map((r) => r.price)))}</td><td>${pct(median(rs.map((r) => r.vsTypical)))}</td><td>${rs.filter((r) => r.price < r.firstPrice).length}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+
+  // ---- trends from the recorded history ------------------------------------------
+  const ts = (s) => new Date(s).getTime();
+  function onSale(c, t) {
+    if (t < ts(c.first_seen)) return false;
+    if (c.gone_since && t >= ts(c.gone_since)) return false;
+    return !(c.gaps || []).some(([a, b]) => t >= ts(a) && t < ts(b));
+  }
+  function priceAt(c, t) {
+    let p = c.prices[0][1];
+    for (const [d, v] of c.prices) if (ts(d) <= t) p = v;
+    return p;
+  }
+  // One sample per day (end of day), the last one being the latest run; at most ~60 samples.
+  function sampleTimes() {
+    const end = ts(DATA.last_run || DATA.generated), start = STARTED.getTime();
+    const days = Math.floor((end - start) / DAY);
+    const step = Math.max(1, Math.ceil(days / 60));
+    const out = [];
+    for (let d = step; d < days; d += step) out.push(start + d * DAY);
+    out.push(end);
+    return [start, ...out.filter((t) => t > start)];
+  }
+
+  // Refit on each day's stock (all motors) to watch the curve itself move. Doesn't depend on the controls.
+  let refitCache = null;
+  function refits(times) {
+    refitCache ??= times.map((t) => {
+      const rows = cars.filter((c) => onSale(c, t)).map((c) => ({ ...c, price: priceAt(c, t), age: Math.max(0, (t - c.reg) / MONTH) }));
+      return rows.length > 30 ? { t, m: fitModel(rows) } : { t, m: null };
+    });
+    return refitCache;
+  }
+
+  function renderTrends() {
+    const box = document.getElementById("trends");
+    const times = sampleTimes();
+    const spanDays = (times[times.length - 1] - times[0]) / DAY;
+    if (spanDays < 2) {
+      document.getElementById("trend-text").textContent = "";
+      box.innerHTML = `<div class="empty"><h3>Trends start once there's a few days of history</h3><p>Recording started ${STARTED.toLocaleDateString("en-GB", { dateStyle: "long" })}. Each run stores price changes and when cars appear, leave or come back, so these charts fill in as the recorder keeps running: stock by model year, median asking price, the typical price of a 6 and 12 month old car, and weekly sales and price cuts.</p></div>`;
+      return;
+    }
+    const mine = cars.filter((c) => c.motorKey === state.motor);
+    const snap = times.map((t) => ({ t, rows: mine.filter((c) => onSale(c, t)) }));
+    const bySeries = (fn) => MY_GROUPS.map((g) => ({ label: g.label, color: g.color, pts: snap.map(({ t, rows }) => [t, fn(rows.filter((c) => g.test(c.model_year)), t)]) }))
+      .filter((s) => s.pts.some(([, v]) => Number.isFinite(v) && v > 0));
+    const refit = refits(times);
+    const AGES = [{ a: 6, color: "var(--o2)" }, { a: 12, color: "var(--o4)" }];
+
+    box.innerHTML = `<div class="grid2"><div class="figure" id="tr-stock"></div><div class="figure" id="tr-price"></div></div>
+      <div class="figure" id="tr-curve"></div><div id="tr-weeks"></div>`;
+    lineChart(document.getElementById("tr-stock"), {
+      title: `${motorLabel()}s on sale`, yZero: true, yFmt: (v) => String(Math.round(v)),
+      series: bySeries((rows) => rows.length),
+    });
+    lineChart(document.getElementById("tr-price"), {
+      title: `Median asking price, ${motorLabel()}`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
+      series: bySeries((rows, t) => rows.length ? median(rows.map((c) => priceAt(c, t))) : NaN),
+    });
+    lineChart(document.getElementById("tr-curve"), {
+      title: `Typical price of a ${motorLabel()} with Plus, Pilot and Climate`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
+      series: AGES.map(({ a, color }) => ({ label: `${a} months old`, color, pts: refit.map(({ t, m }) => [t, m ? predict(m, refCar(state.motor, a, state.mpy)) : NaN]) })),
+    });
+
+    // Weekly activity, all motors. The first run sees every car as new, so it isn't counted.
+    const weeks = [];
+    for (let w = STARTED.getTime(); w < NOW.getTime(); w += 7 * DAY) weeks.push(w);
+    const firstRun = STARTED.getTime() + 60 * 60 * 1000;
+    const inWeek = (s, w) => { const t = ts(s); return t >= w && t < w + 7 * DAY && t > firstRun; };
+    const rows = weeks.map((w) => {
+      const cuts = cars.flatMap((c) => c.prices.slice(1).map(([d, p], i) => ({ d, drop: c.prices[i][1] - p }))).filter((x) => x.drop > 0 && inWeek(x.d, w));
+      return {
+        w, added: cars.filter((c) => inWeek(c.first_seen, w)).length,
+        left: cars.filter((c) => c.gone_since && inWeek(c.gone_since, w)).length + cars.reduce((n, c) => n + (c.gaps || []).filter(([a]) => inWeek(a, w)).length, 0),
+        back: cars.reduce((n, c) => n + (c.gaps || []).filter(([, b]) => inWeek(b, w)).length, 0),
+        cuts: cuts.length, cutSize: cuts.length ? median(cuts.map((x) => x.drop)) : NaN,
+      };
+    }).reverse();
+    document.getElementById("tr-weeks").innerHTML = `<h3>Week by week, all motors</h3><div class="table-wrap"><table><thead><tr><th>Week from</th><th>New listings</th><th>Left the site</th><th>Came back</th><th>Price cuts</th><th>Median cut</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td>${fmtDate(new Date(r.w))}</td><td>${r.added}</td><td>${r.left}</td><td>${r.back}</td><td>${r.cuts}</td><td>${Number.isFinite(r.cutSize) ? gbp(r.cutSize) : "–"}</td></tr>`).join("")}</tbody></table></div>`;
+
+    const curveNow = refit[refit.length - 1].m, curveThen = refit.find((x) => x.m)?.m;
+    const drift = curveNow && curveThen ? predict(curveNow, refCar(state.motor, 12, state.mpy)) - predict(curveThen, refCar(state.motor, 12, state.mpy)) : NaN;
+    document.getElementById("trend-text").textContent =
+      `Rebuilt from ${Math.round(spanDays)} days of recorded history for the ${motorLabel()}.` +
+      (Number.isFinite(drift) ? ` Since recording began, the typical price of a 12 month old car has moved ${drift < 0 ? "down" : "up"} ${gbp(Math.abs(drift))}. If it keeps falling, real losses will be bigger than the cost-to-own figures above.` : "");
+  }
+
+  // ---- controls ----------------------------------------------------------------
+  function chips(id, items, isOn, onClick) {
+    const box = document.getElementById(id);
+    box.innerHTML = items.map((i) => `<button type="button" data-k="${i.key}" aria-pressed="${isOn(i.key)}">${esc(i.label)}<span class="num" style="opacity:.6"> ${i.count ?? ""}</span></button>`).join("");
+    box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => onClick(b.dataset.k)));
+  }
+  function renderControls() {
+    chips("motor-chips", MOTORS.map((m) => ({ ...m, count: listed.filter((r) => r.motorKey === m.key).length })), (k) => k === state.motor, (k) => { state.motor = k; store.set("motor", k); renderAll(); });
+    const onTier = (k) => {
+      if (state.tiers.has(k) && state.tiers.size > 1) state.tiers.delete(k); else state.tiers.add(k);
+      store.set("tiers", [...state.tiers]); renderControls(); renderTable(); renderDealers();
+    };
+    const onYear = (k) => { state.minYear = +k; store.set("minYear", state.minYear); state.limit = 20; renderControls(); renderTable(); renderDealers(); };
+    const years = (pool) => [0, 2024, 2025, 2026].map((y) => ({ key: String(y), label: y ? `${y}+` : "All", count: pool.filter((r) => r.model_year >= y).length }));
+    chips("tier-chips", TIERS, (k) => state.tiers.has(k), onTier);
+    chips("year-chips", years(motorCars()), (k) => +k === state.minYear, onYear);
+    chips("dealer-tier-chips", TIERS, (k) => state.tiers.has(k), onTier);
+    chips("dealer-year-chips", years(listed), (k) => +k === state.minYear, onYear);
+    document.getElementById("hold-out").textContent = `${state.hold}y`;
+    document.getElementById("mpy-out").textContent = `${(state.mpy / 1000).toFixed(0)}k`;
+  }
+  const hold = document.getElementById("hold"), mpy = document.getElementById("mpy");
+  hold.value = state.hold; mpy.value = state.mpy;
+  hold.addEventListener("input", () => { state.hold = +hold.value; store.set("hold", state.hold); renderAll(); });
+  mpy.addEventListener("input", () => { state.mpy = +mpy.value; store.set("mpy", state.mpy); renderAll(); });
+  document.getElementById("more").addEventListener("click", () => { state.limit = state.limit > 20 ? 20 : Infinity; renderTable(); });
+
+  function renderAll() { DEALERS = computeDealers(); renderControls(); renderVerdict(); renderOddCallout(); renderPrice(); renderHold(); renderTable(); renderDealers(); renderPremiums(); renderSpeed(); renderTrends(); }
+  renderHeader();
+  renderAll();
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderPrice(); renderHold(); renderPremiums(); renderTrends(); }, 150); });
+})();
+</script>
