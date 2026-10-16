@@ -234,7 +234,7 @@ def main():
             elif prev["price"] > MAX_PRICE:
                 notify(f"🎯 Now under £{MAX_PRICE:,}: £{prev['price']:,} → £{price:,}", describe(ad), url, "high")
             elif price < prev["price"]:
-                notify(f"📉 Price drop: £{prev['price']:,} → £{price:,}", describe(ad), url)
+                notify(f"📉 Price drop: £{prev['price']:,} → £{price:,}", describe(ad), url, "high")
 
     listed_ids = set()
     for ad in ads:
@@ -251,7 +251,7 @@ def main():
         # An empty result is more likely an API hiccup than every car selling at once.
         if "gone_since" not in c and ads and c["price"] <= MAX_PRICE:
             listed_for = f" after {days_since(c['first_seen'], now)}d" if "first_seen" in c else ""
-            notify(f"🏁 Sold{listed_for} at £{c['price']:,}", c.get("desc", f"£{c['price']:,}"))
+            notify(f"🏁 Sold{listed_for} at £{c['price']:,}", c.get("desc", f"£{c['price']:,}"), "high")
         c.setdefault("gone_since", now_iso)
         c.setdefault("desc", f"£{c['price']:,} (details not recorded)")
         if now - datetime.fromisoformat(c["gone_since"]) > GONE_RETENTION:
