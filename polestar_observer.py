@@ -248,6 +248,10 @@ def main():
     for car_id, c in list(cars.items()):
         if car_id in listed_ids:
             continue
+        # An empty result is more likely an API hiccup than every car selling at once.
+        if "gone_since" not in c and ads and c["price"] <= MAX_PRICE:
+            listed_for = f" after {days_since(c['first_seen'], now)}d" if "first_seen" in c else ""
+            notify(f"🏁 Sold{listed_for} at £{c['price']:,}", c.get("desc", f"£{c['price']:,}"))
         c.setdefault("gone_since", now_iso)
         c.setdefault("desc", f"£{c['price']:,} (details not recorded)")
         if now - datetime.fromisoformat(c["gone_since"]) > GONE_RETENTION:

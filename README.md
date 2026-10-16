@@ -6,6 +6,7 @@ and pushes an iOS notification via [ntfy](https://ntfy.sh) when:
 - a new matching car appears (high priority; tapping it opens the listing)
 - a matching car's price drops, or a car over the cap drops under it
 - a car that was removed comes back on sale (removed cars are remembered for 30 days)
+- a matching car under the cap is sold, i.e. disappears from the listings (it may also just have been reserved or withdrawn)
 
 The first run sends one summary of everything currently matching and records it in `state.json`.
 Changing the search settings (below) also sends a fresh summary instead of an alert per car.
