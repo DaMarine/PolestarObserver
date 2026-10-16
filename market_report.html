@@ -52,7 +52,7 @@ h1, h2, h3 { font-family: var(--font-display); font-stretch: 87%; text-wrap: bal
 h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.05; font-weight: 700; }
 h2 { font-size: 24px; line-height: 1.15; font-weight: 700; }
 h3 { font-size: 16px; font-weight: 700; }
-p { margin: 0; max-width: 68ch; }
+p { margin: 0; }
 .eyebrow { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .lede { color: var(--ink-2); font-size: 17px; }
 header { display: grid; gap: 12px; }
@@ -102,7 +102,6 @@ output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 3ch; 
 .flag-ring { fill: none; stroke: var(--flag); stroke-width: 1.5; }
 .flag-label { fill: var(--flag); font-size: 12px; font-weight: 600; }
 .af-ring { fill: none; stroke: var(--good); stroke-width: 1.5; stroke-dasharray: 3 2; }
-.af-label { fill: var(--good); font-size: 12px; font-weight: 600; }
 .tip {
   position: absolute; pointer-events: none; z-index: 4; min-width: 200px; max-width: 290px;
   background: var(--surface); color: var(--ink); border: 1px solid var(--ring); border-radius: 8px;
@@ -113,7 +112,7 @@ output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 3ch; 
 .tip .row span:last-child { color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
 .tip .warn { color: var(--flag); font-weight: 600; margin-top: 4px; }
 .tip .ok { color: var(--good); font-weight: 600; margin-top: 4px; }
-.note { font-size: 13px; color: var(--muted); max-width: none; }
+.note { font-size: 13px; color: var(--muted); }
 .callout { display: flex; gap: 10px; align-items: baseline; font-size: 14px; color: var(--ink-2); border-left: 2px solid var(--flag); padding: 2px 0 2px 12px; }
 .callout b { color: var(--flag); }
 
@@ -536,8 +535,6 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     });
     drawn.filter((d) => d.p.accidentFree).forEach((d) => {
       el("circle", { cx: d.x, cy: d.y, r: d.p.missing.length ? 13 : 9, class: "af-ring" }, fl);
-      const right = d.x < W * 0.65;
-      el("text", { x: d.x + (right ? 16 : -16), y: d.y - 10, "text-anchor": right ? "start" : "end", class: "af-label" }, fl).textContent = "Accident-free";
     });
     const tipEl = document.createElement("div"); tipEl.className = "tip"; tipEl.hidden = true; container.appendChild(tipEl);
     let hot = null;
