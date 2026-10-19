@@ -31,13 +31,14 @@ query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $li
     sortOrder: Ascending, sortProperty: Price, excludeFilters: $excludeFilters) {{
     vehicleAds {{
       id publishedDate firstTimeRegistration warrantyUntil versionTimestamp arrivalDateAtCompound vatDeductible
-      deliveryDate internalReference
+      deliveryDate internalReference created factoryCompleteDate isPrivatelyTraded
       price {{ retail dealer }}
       mileageInfo {{ distance }}
       partnerLocation {{ name organizationNumber isInternalPartner }}
       handoverLocation {{ name }}
-      statusInfo {{ status statusHistory {{ status statusDate }} }}
+      statusInfo {{ status orderFlow statusHistory {{ status statusDate }} }}
       vehicleDetails {{
+        vin registrationNumber
         modelDetails {{ modelYear }}
         motorInfo {{ labels {{ label }} }}
         drivetrainInfo {{ label }}
@@ -116,6 +117,11 @@ def car_details(ad):
     note = dealer_note(ad.get("internalReference"))
     kwh = next((int(w) for w in battery.replace(",", " ").split() if w.isdigit() and 40 < int(w) < 150), None)
     return {
+        # Stays with the car if a dealer deletes the ad and creates a new one.
+        "vin": vd.get("vin"),
+        # The plate's age identifier is a check on firstTimeRegistration, which is sometimes
+        # dated before the plate could have been issued (booked as sold in Aug, plated in Sep).
+        "plate": (vd.get("registrationNumber") or "").upper().replace(" ", "") or None,
         "model_year": vd["modelDetails"]["modelYear"],
         "motor": label(vd["motorInfo"]),
         "drivetrain": first(vd.get("drivetrainInfo")),
@@ -148,11 +154,19 @@ def car_details(ad):
         "relisted": sum(1 for h in history if h["status"] == "Sold"),
         # Reserved cars drop off the site; a reservation that comes back to Published was released.
         "reservations_released": sum(1 for a, b in zip(statuses, statuses[1:]) if a == "InProgress" and b == "Published"),
+        # Taken off sale (back to InStock) after being published, e.g. for prep or a price review.
+        "withdrawn": sum(1 for a, b in zip(statuses, statuses[1:]) if a == "Published" and b == "InStock"),
+        # "Wholesale" on one car so far: a long-listed service loan, possibly heading to trade.
+        "order_flow": ad["statusInfo"].get("orderFlow"),
+        # Set on a few older cars with no dealer note; meaning unclear (private-owner consignment?).
+        "privately_traded": ad.get("isPrivatelyTraded"),
         # Only ever true when declared; false most likely means "not recorded", not "had an accident".
         "accident_free": vd.get("accidentFree") is True,
         "performance_optimized": bool(vd.get("performanceOptimized")),
         "vat_qualifying": ad.get("vatDeductible"),
         "arrival": ad.get("arrivalDateAtCompound"),
+        "factory_complete": ad.get("factoryCompleteDate"),
+        "ad_created": ad.get("created"),
         "edited": ad.get("versionTimestamp"),
     }
 

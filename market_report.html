@@ -144,6 +144,7 @@ td a { color: var(--ink); text-decoration-color: var(--axis); }
 .pill.ok { color: var(--good); border-color: currentColor; }
 .note-icon { display: inline-flex; vertical-align: -2px; margin-left: 6px; color: var(--muted); cursor: help; }
 .note-icon:hover, .note-icon:focus-visible { color: var(--ink); }
+.plate { text-decoration: underline dotted var(--muted); text-underline-offset: 3px; cursor: help; }
 .note-icon svg { width: 14px; height: 14px; }
 .pill.under { background: var(--s-full); border-color: var(--s-full); color: var(--surface); }
 .pill.over { background: var(--s-part); border-color: var(--s-part); color: var(--surface); }
@@ -244,6 +245,12 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   </section>
 
   <section>
+    <h2>Price cuts by model year and motor</h2>
+    <p id="cuts-text"></p>
+    <div id="cuts"></div>
+  </section>
+
+  <section>
     <h2>How the market is moving</h2>
     <p id="trend-text"></p>
     <div id="trends"></div>
@@ -262,6 +269,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
         <li>"Accident-free" is shown only when it's declared. Only one car has it, a long-listed car with a hand-written dealer note, so the box looks to be ticked by hand and almost never. A car without it isn't suspect.</li>
         <li>"Polestar direct" is stock sold by Polestar Automotive UK itself (marked as an internal partner in the data), not by a retailer. "Ex-demo" and "service loan" come from dealers' own stock notes, which only some dealers fill in.</li>
         <li>"Dealer" price is a field Polestar sets on a few cars. When it's above the asking price it is probably the price before a cut. The recorder keeps its history so that can be checked.</li>
+        <li>Age counts from registration. On some cars Polestar's registration date is before the plate could have been issued (often booked as sold in August, plated in September), so the start of the plate's period is used instead. The price model also measures the step at each plate change on its own, at the same age: "One plate older" in the pack values.</li>
+        <li>Price cuts can only be seen from when recording began. The cut % is the net fall from the first recorded price. "Wholesale" is Polestar's order-flow field: set to Wholesale rather than Retail, it most likely means the car is heading to trade.</li>
         <li>A reserved car drops off the site. "Reserved and released" counts reservations that ended with the car going back on sale; "re-listed" counts orders that fell away.</li>
         <li>Trends are rebuilt from the recorded history: when each car appeared, every price change, and when it left or came back. Mileage is only stored as its latest value, so past ages use today's mileage.</li>
       </ul>
@@ -304,16 +313,31 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     { label: "MY2027", color: "var(--o4)", test: (y) => y >= 2027 },
   ];
 
+  // A GB plate's age identifier (e.g. "75" = Sep 2025 to Feb 2026), as the date that period began.
+  function plateStart(plate) {
+    const m = /^[A-Z]{2}(\d{2})[A-Z]{3}$/.exec(plate || "");
+    if (!m) return null; // cherished, NI or missing plate
+    const n = +m[1];
+    return n >= 50 ? new Date(Date.UTC(2000 + n - 50, 8, 1)) : new Date(Date.UTC(2000 + n, 2, 1));
+  }
+  const plateLabel = (plate) => { const m = /^([A-Z]{2})(\d{2})([A-Z]{3})$/.exec(plate || ""); return m ? `${m[1]}${m[2]} ${m[3]}` : plate || ""; };
+
   // ---- rows -------------------------------------------------------------
   const cars = DATA.cars.map((c) => {
     const listed = !c.gone_since;
     const ref = listed ? NOW : new Date(c.gone_since);
-    const reg = new Date(c.registered || c.listed_since || c.first_seen);
+    // Polestar's registration date is sometimes before the plate could have been issued; trust the plate.
+    const pStart = plateStart(c.plate);
+    const apiReg = new Date(c.registered || c.listed_since || c.first_seen);
+    const reg = pStart && pStart > apiReg ? pStart : apiReg;
     const motor = MOTORS.find((m) => m.test(c.motor || "")) || MOTORS[0];
     const packs = c.packages || [];
     const has = { Plus: !!c.plus, Pilot: !!c.pilot, Climate: packs.includes("Climate") };
     return {
       ...c, listed, reg, has,
+      plateId: pStart ? c.plate.slice(2, 4) : null,
+      // Months into its plate period the car was registered (0-6), to place it on the plate steps as it ages.
+      plateOffset: pStart ? Math.min(6, Math.max(0, (reg - pStart) / MONTH)) : null,
       price: c.prices[c.prices.length - 1][1],
       firstPrice: c.prices[0][1],
       motorKey: motor.key, motorLabel: motor.label,
@@ -326,6 +350,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       relisted: c.relisted ?? c.fallen_through ?? 0,
       released: c.reservations_released ?? 0,
       accidentFree: !!c.accident_free,
+      firstCut: c.prices.findIndex(([, p], i) => i && p < c.prices[i - 1][1]),
+      wholesale: c.order_flow === "Wholesale",
       dealerPrice: (c.dealer_prices || []).length ? c.dealer_prices[c.dealer_prices.length - 1][1] : null,
       arrival: c.arrival && new Date(c.arrival) > NOW ? new Date(c.arrival) : null,
       direct: !!c.polestar_direct,
@@ -364,6 +390,9 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     { name: "Pro pack", f: (r) => +!!r.pro, pack: true },
     { name: "Climate pack", f: (r) => +!!r.climate, pack: true },
     { name: "2024-on powertrain", f: (r) => +r.gen2 },
+    // Plate periods the car has been through. Age is already in the model, so this measures the step
+    // at each plate change on its own. Without a plate (or for a reference car) it's the average, age/6.
+    { name: "One plate older", f: (r) => r.plateOffset == null ? r.age / 6 : Math.floor((r.plateOffset + r.age) / 6) },
   ];
   const FI = Object.fromEntries(FEATURES.map((f, i) => [f.name, i]));
   const vec = (r) => FEATURES.map((x) => x.f(r));
@@ -605,7 +634,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   const ageText = (a) => a < 1 ? "under a month" : a < 24 ? `${Math.round(a)} months` : `${(a / 12).toFixed(1)} years`;
   function carTip(r, extra = []) {
     return `<b>MY${r.model_year} ${esc(r.motorLabel)} · ${gbp(r.price)}</b>` + tipRows([
-      ["Packs", esc(r.packs)], ["Age", ageText(r.age)], ["Mileage", r.miles.toLocaleString("en-GB") + " mi"],
+      ["Packs", esc(r.packs)], ["Age", ageText(r.age)], ...(r.plate ? [["Plate", esc(plateLabel(r.plate)) + (r.plateId ? ` (${r.plateId} plate)` : "")]] : []), ["Mileage", r.miles.toLocaleString("en-GB") + " mi"],
       ["Typical price", `${gbp(r.typical)} (${pct(r.vsTypical)})`], ...extra,
       ...(r.dealerPrice && r.dealerPrice !== r.price ? [["Dealer price", gbp(r.dealerPrice)]] : []),
       ["Listed", `${Math.round(r.daysListed)} days` + (r.relisted ? `, re-listed ${r.relisted}×` : "")],
@@ -689,12 +718,12 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     { key: "model_year", label: "MY", cls: "l", fmt: (r) => `<span class="dot" style="background:${tierOf(r.tier).color}"></span>${r.model_year}` },
     { key: "packs", label: "Packs", cls: "l", fmt: (r) => esc(r.packs) + (r.missing.length ? `<span class="pill flag" title="Most MY${r.model_year}s have ${esc(listJoin(r.missing))}">no ${esc(listJoin(r.missing))}</span>` : "") + (r.accidentFree ? `<span class="pill ok" title="Polestar declares this car accident-free">accident-free</span>` : "") + (r.note ? noteIcon(r) : "") },
     { key: "miles", label: "Miles", fmt: (r) => r.miles.toLocaleString("en-GB") },
-    { key: "age", label: "Age", fmt: (r) => r.age < 24 ? Math.round(r.age) + "m" : (r.age / 12).toFixed(1) + "y" },
+    { key: "age", label: "Age", fmt: (r) => { const a = r.age < 24 ? Math.round(r.age) + "m" : (r.age / 12).toFixed(1) + "y"; return r.plate ? `<span class="plate" tabindex="0" title="${esc(plateLabel(r.plate))}, registered ${r.reg.toLocaleDateString("en-GB", { dateStyle: "medium" })}">${a}</span>` : a; } },
     { key: "price", label: "Price", fmt: (r) => gbp(r.price) + (r.price < r.firstPrice ? `<span class="pill good" title="Cut since recording began">−${gbp(r.firstPrice - r.price)}</span>` : "") + (r.dealerPrice && r.dealerPrice !== r.price ? `<span class="pill" title="Polestar's dealer price field; when above the asking price it's probably the price before a cut">dealer ${gbp(r.dealerPrice)}</span>` : "") },
     { key: "vsTypical", label: "vs typical", fmt: (r) => `<span class="${r.vsTypical < -0.03 ? "good" : r.vsTypical > 0.05 ? "bad" : ""}">${pct(r.vsTypical)}</span>` },
     { key: "costYr", label: "Cost/yr", fmt: (r) => gbp(r.own.costYr) + (r.own.extrapolated ? '<span title="Rough estimate: selling it means guessing prices past the oldest car on sale">*</span>' : "") },
     { key: "daysListed", label: "Listed", fmt: (r) => Math.round(r.daysListed) + "d" + (r.relisted ? `<span class="pill" title="Marked sold, then came back on sale">re-listed ${r.relisted}×</span>` : "") + (r.arrival ? `<span class="pill" title="Listed before it reaches the dealer">arrives ${fmtDate(r.arrival)}</span>` : "") },
-    { key: "dealer", label: "Dealer", cls: "l", fmt: (r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.dealer)}</a>${habitPill(r)}${r.direct ? `<span class="pill" title="Sold by Polestar UK itself rather than a retailer">Polestar direct</span>` : ""}` },
+    { key: "dealer", label: "Dealer", cls: "l", fmt: (r) => `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.dealer)}</a>${habitPill(r)}${r.direct ? `<span class="pill" title="Sold by Polestar UK itself rather than a retailer">Polestar direct</span>` : ""}${r.wholesale ? `<span class="pill flag" title="Polestar's data marks this car's order flow as Wholesale, not Retail: it may be about to go to trade, so the dealer is likely keen to sell">wholesale</span>` : ""}` },
     { key: "exterior", label: "Colour", cls: "l", fmt: (r) => esc(r.exterior) },
   ];
   function renderTable() {
@@ -754,6 +783,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       ["Dual motor Performance", `${count((r) => r.motorKey === "PERF")} cars`],
       ["Standard range", `${count((r) => r.motorKey === "SR")} cars`],
       ["10,000 more miles", "same age and spec"],
+      ["One plate older", "e.g. 75 vs 26 plate, same age"],
     ].map(([name, n]) => ({ name, n, na: model.dropped.has(FI[name]), v: Math.exp(model.coef[FI[name]]) - 1 }));
     // Longest bar leaves ~150px either side of the centre line for its value label.
     const box = document.getElementById("prem");
@@ -810,6 +840,43 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       </tbody></table></div>`;
   }
 
+  // ---- price cuts by segment ------------------------------------------------------
+  function renderCuts() {
+    const box = document.getElementById("cuts");
+    const bySeg = new Map();
+    for (const r of cars) {
+      const k = `MY${r.model_year} ${r.motorLabel}`;
+      if (!bySeg.has(k)) bySeg.set(k, []);
+      bySeg.get(k).push(r);
+    }
+    const segs = [...bySeg].filter(([, rs]) => rs.length >= 4).map(([k, rs]) => {
+      const cut = rs.filter((r) => r.firstCut > 0);
+      // Net cut since first seen, as a share of that first price; a cut later reversed counts as cut but adds 0.
+      const sizes = cut.map((r) => Math.max(0, r.firstPrice - r.price));
+      const timed = cut.map((r) => (ts(r.prices[r.firstCut][0]) - ts(r.listed_since || r.first_seen)) / DAY);
+      const stale = rs.filter((r) => r.daysListed > 60);
+      return {
+        k, n: rs.length, cut: cut.length, mine: rs[0].motorKey === state.motor, year: rs[0].model_year,
+        med: sizes.length ? median(sizes) : NaN,
+        medPct: sizes.length ? median(cut.map((r) => Math.max(0, r.firstPrice - r.price) / r.firstPrice)) : NaN,
+        days: timed.length ? median(timed) : NaN,
+        stale: stale.length, staleCut: stale.filter((r) => r.firstCut > 0).length,
+      };
+    }).sort((a, b) => b.year - a.year || a.k.localeCompare(b.k));
+    const total = segs.reduce((n, s) => n + s.cut, 0);
+    document.getElementById("cuts-text").textContent = total
+      ? `Every car seen since ${STARTED.toLocaleDateString("en-GB", { dateStyle: "long" })}, listed or gone, by model year and motor (segments with 4 or more). ${total} cars have had a price cut. Percentages are of the first price recorded, so different years compare fairly. Days to first cut count from the car's first publish date.`
+      : "";
+    if (!total) {
+      box.innerHTML = `<div class="empty"><h3>No price cuts recorded yet</h3><p>Recording started ${STARTED.toLocaleDateString("en-GB", { dateStyle: "long" })}. Cuts made before then can't be seen. As dealers reprice, this shows for each model year and motor how many cars were cut, by how much, after how long on sale, and whether cars on sale over 60 days are the ones being cut.</p></div>`;
+      return;
+    }
+    const share = (a, b) => b ? `${a} of ${b}` : "–";
+    box.innerHTML = `<div class="table-wrap"><table><thead><tr><th class="l">Segment</th><th>Cars seen</th><th>Cut</th><th>Median cut</th><th>Median cut %</th><th>Days on sale at first cut</th><th>Over 60 days: cut</th></tr></thead><tbody>
+      ${segs.map((s) => `<tr${s.mine ? "" : ' style="color:var(--ink-2)"'}><td class="l">${s.mine ? "<b>" : ""}${esc(s.k)}${s.mine ? "</b>" : ""}</td><td>${s.n}</td><td>${share(s.cut, s.n)}</td><td>${Number.isFinite(s.med) ? gbp(s.med) : "–"}</td><td>${Number.isFinite(s.medPct) ? (s.medPct * 100).toFixed(1) + "%" : "–"}</td><td>${Number.isFinite(s.days) ? Math.round(s.days) : "–"}</td><td>${share(s.staleCut, s.stale)}</td></tr>`).join("")}
+      </tbody></table></div>`;
+  }
+
   // ---- trends from the recorded history ------------------------------------------
   const ts = (s) => new Date(s).getTime();
   function onSale(c, t) {
@@ -860,7 +927,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const AGES = [{ a: 6, color: "var(--o2)" }, { a: 12, color: "var(--o4)" }];
 
     box.innerHTML = `<div class="grid2"><div class="figure" id="tr-stock"></div><div class="figure" id="tr-price"></div></div>
-      <div class="figure" id="tr-curve"></div><div id="tr-weeks"></div>`;
+      <div class="figure" id="tr-curve"></div><div class="figure" id="tr-index"></div><div id="tr-weeks"></div>`;
     lineChart(document.getElementById("tr-stock"), {
       title: `${motorLabel()}s on sale`, yZero: true, yFmt: (v) => String(Math.round(v)),
       series: bySeries((rows) => rows.length),
@@ -872,6 +939,25 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     lineChart(document.getElementById("tr-curve"), {
       title: `Typical price of a ${motorLabel()} with Plus, Pilot and Climate`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
       series: AGES.map(({ a, color }) => ({ label: `${a} months old`, color, pts: refit.map(({ t, m }) => [t, m ? predict(m, refCar(state.motor, a, state.mpy)) : NaN]) })),
+    });
+
+    // Same cars only: between each pair of samples, the average log price change of cars on sale at both,
+    // chained. Stock coming and going can't move it, only repricing can.
+    const index = MY_GROUPS.map((g) => {
+      const pool = cars.filter((c) => g.test(c.model_year));
+      let acc = 0;
+      const pts = times.map((t, i) => {
+        if (i) {
+          const both = pool.filter((c) => onSale(c, times[i - 1]) && onSale(c, t));
+          if (both.length) acc += both.reduce((s, c) => s + Math.log(priceAt(c, t) / priceAt(c, times[i - 1])), 0) / both.length;
+        }
+        return [t, pool.some((c) => onSale(c, t)) ? Math.exp(acc) - 1 : NaN];
+      });
+      return { label: g.label, color: g.color, pts };
+    }).filter((s) => s.pts.some(([, v]) => Number.isFinite(v)));
+    lineChart(document.getElementById("tr-index"), {
+      title: "Asking price change on the same cars, all motors", yFmt: (v, exact) => exact ? pct(v) : (v * 100).toFixed(1) + "%",
+      series: index,
     });
 
     // Weekly activity, all motors. The first run sees every car as new, so it isn't counted.
@@ -895,7 +981,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const drift = curveNow && curveThen ? predict(curveNow, refCar(state.motor, 12, state.mpy)) - predict(curveThen, refCar(state.motor, 12, state.mpy)) : NaN;
     document.getElementById("trend-text").textContent =
       `Rebuilt from ${Math.round(spanDays)} days of recorded history for the ${motorLabel()}.` +
-      (Number.isFinite(drift) ? ` Since recording began, the typical price of a 12 month old car has moved ${drift < 0 ? "down" : "up"} ${gbp(Math.abs(drift))}. If it keeps falling, real losses will be bigger than the cost-to-own figures above.` : "");
+      (Number.isFinite(drift) ? ` Since recording began, the typical price of a 12 month old car has moved ${drift < 0 ? "down" : "up"} ${gbp(Math.abs(drift))}. If it keeps falling, real losses will be bigger than the cost-to-own figures above.` : "") +
+      ` The median price and typical price charts move when the mix of cars on sale changes. The same-cars chart only moves when dealers reprice, so it shows how much of the change is real price cuts.`;
   }
 
   // ---- controls ----------------------------------------------------------------
@@ -925,7 +1012,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   mpy.addEventListener("input", () => { state.mpy = +mpy.value; store.set("mpy", state.mpy); renderAll(); });
   document.getElementById("more").addEventListener("click", () => { state.limit = state.limit > 20 ? 20 : Infinity; renderTable(); });
 
-  function renderAll() { DEALERS = computeDealers(); renderControls(); renderVerdict(); renderOddCallout(); renderPrice(); renderHold(); renderTable(); renderDealers(); renderPremiums(); renderSpeed(); renderTrends(); }
+  function renderAll() { DEALERS = computeDealers(); renderControls(); renderVerdict(); renderOddCallout(); renderPrice(); renderHold(); renderTable(); renderDealers(); renderPremiums(); renderSpeed(); renderCuts(); renderTrends(); }
   renderHeader();
   renderAll();
   let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderPrice(); renderHold(); renderPremiums(); renderTrends(); }, 150); });
