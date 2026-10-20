@@ -341,7 +341,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       price: c.prices[c.prices.length - 1][1],
       firstPrice: c.prices[0][1],
       motorKey: motor.key, motorLabel: motor.label,
-      tier: c.plus && c.pilot ? "full" : c.plus || c.pilot || c.pilot_lite ? "part" : "none",
+      // Pilot lite (MY2022-23) counts as Pilot for the spec tier; the price model still values it separately.
+      tier: c.plus && (c.pilot || c.pilot_lite) ? "full" : c.plus || c.pilot || c.pilot_lite ? "part" : "none",
       packs: [has.Plus && "Plus", has.Pilot && "Pilot", c.pilot_lite && "Pilot lite", has.Climate && "Climate", packs.includes("Pro") && "Pro"].filter(Boolean).join(" + ") || "No packs",
       pro: packs.includes("Pro"),
       climate: has.Climate,
@@ -366,13 +367,15 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   const gone = cars.filter((c) => !c.listed);
 
   // Packs that almost every car of a model year has; a car without one is an unusual spec.
+  // Pilot lite stands in for Pilot here, as it does for the spec tier.
+  const hasPack = (r, p) => r.has[p] || (p === "Pilot" && !!r.pilot_lite);
   const usualPacks = {};
   for (const y of new Set(listed.map((r) => r.model_year))) {
     const cohort = listed.filter((r) => r.model_year === y);
     if (cohort.length < 5) continue;
-    usualPacks[y] = ["Plus", "Pilot", "Climate"].filter((p) => cohort.filter((r) => r.has[p]).length / cohort.length >= 0.8);
+    usualPacks[y] = ["Plus", "Pilot", "Climate"].filter((p) => cohort.filter((r) => hasPack(r, p)).length / cohort.length >= 0.8);
   }
-  for (const r of cars) r.missing = (usualPacks[r.model_year] || []).filter((p) => !r.has[p]);
+  for (const r of cars) r.missing = (usualPacks[r.model_year] || []).filter((p) => !hasPack(r, p));
   const oddText = (r) => `MY${r.model_year} without ${listJoin(r.missing)}`;
 
   // ---- price model --------------------------------------------------------
