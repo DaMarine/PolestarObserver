@@ -56,8 +56,10 @@ query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $li
 """
 
 
-def fetch_all(page_size=500):
-    ads, offset = [], 0
+def fetch_all(page_size=250):
+    # The API errors (INTERNAL_SERVER_ERROR) on a first page of 365+ cars, so page in smaller
+    # chunks and drop any car repeated across pages if the price ordering shifts in between.
+    ads, offset = {}, 0
     while True:
         variables = {
             "modelCode": MODEL_CODE,
@@ -76,9 +78,9 @@ def fetch_all(page_size=500):
         if body.get("errors"):
             raise RuntimeError(f"GraphQL errors: {body['errors']}")
         page = body["data"]["searchVehicleAds"]["vehicleAds"] or []
-        ads.extend(page)
+        ads.update((ad["id"], ad) for ad in page)
         if len(page) < page_size:
-            return ads
+            return list(ads.values())
         offset += page_size
 
 

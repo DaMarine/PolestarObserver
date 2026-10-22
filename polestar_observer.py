@@ -60,8 +60,16 @@ query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $li
 """
 
 
-def fetch_all(page_size=500):
-    # One large page avoids cars being skipped if ordering shifts between pages.
+def fetch_all():
+    # One request per model year keeps each to a single page, so cars can't be skipped if the
+    # ordering shifts between pages (the API errors on a first page of 365+ cars).
+    ads = {}
+    for year in MODEL_YEARS:
+        ads.update((ad["id"], ad) for ad in fetch_year(year))
+    return sorted(ads.values(), key=lambda ad: ad["price"]["retail"])
+
+
+def fetch_year(year, page_size=300):
     ads, offset = [], 0
     while True:
         variables = {
@@ -71,8 +79,7 @@ def fetch_all(page_size=500):
             "limit": page_size,
             "sortOrder": "Ascending",
             "sortProperty": "Price",
-            # Multiple values of the same filter type are OR'd together.
-            "equalFilters": [{"filterType": "ModelYear", "value": y} for y in MODEL_YEARS],
+            "equalFilters": [{"filterType": "ModelYear", "value": year}],
             "excludeFilters": [{"filterType": "CycleState", "value": "New"}],
         }
         req = urllib.request.Request(
