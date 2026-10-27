@@ -57,7 +57,9 @@ p { margin: 0; }
 .lede { color: var(--ink-2); font-size: 17px; }
 header { display: grid; gap: 12px; }
 .meta { color: var(--muted); font-size: 13px; }
-section { display: grid; gap: 14px; min-width: 0; }
+section { display: grid; gap: 14px; min-width: 0; scroll-margin-top: 72px; }
+/* Let wide tables scroll inside their wrappers instead of widening the page on phones. */
+section > * { min-width: 0; }
 .num { font-variant-numeric: tabular-nums; }
 
 .verdict { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
@@ -92,12 +94,15 @@ output { font-variant-numeric: tabular-nums; color: var(--ink); min-width: 3ch; 
 .axis .base { stroke: var(--axis); }
 .axis-title { fill: var(--muted); font-size: 11px; }
 .curve { fill: none; stroke: var(--curve); stroke-width: 2; }
+.curve.old { stroke: var(--muted); }
 .curve.ghost { stroke-dasharray: 4 4; opacity: 0.5; }
 .series { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .series-label { font-size: 12px; fill: var(--ink-2); }
 .crosshair { stroke: var(--axis); stroke-width: 1; }
 .pt { stroke: var(--surface); stroke-width: 1.5; }
 .pt.est { fill-opacity: 0.35; stroke-width: 1.2; }
+.pt.hollow { stroke: currentColor; stroke-width: 1.6; }
+.pt.hollow.est { stroke-opacity: 0.5; }
 .pt.hot { stroke: var(--ink); stroke-width: 2; }
 .flag-ring { fill: none; stroke: var(--flag); stroke-width: 1.5; }
 .flag-label { fill: var(--flag); font-size: 12px; font-weight: 600; }
@@ -165,6 +170,25 @@ td a { color: var(--ink); text-decoration-color: var(--axis); }
 .empty { border: 1px dashed var(--axis); border-radius: 12px; padding: 18px; color: var(--ink-2); display: grid; gap: 6px; }
 .grid2 { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 .grid2 > div { display: grid; gap: 8px; min-width: 0; align-content: start; }
+td .sub { display: block; color: var(--muted); font-size: 12px; }
+.icon-btn { display: inline-flex; vertical-align: -2px; margin-left: 6px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.icon-btn:hover, .icon-btn:focus-visible { color: var(--ink); }
+.icon-btn svg { width: 14px; height: 14px; }
+.fin { display: grid; gap: 18px 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.fin-in { display: grid; gap: 12px; }
+.fld { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); min-width: 0; }
+.fld > span { display: flex; justify-content: space-between; gap: 8px; }
+.fld small { color: var(--muted); font-size: 12px; }
+.fld input[type="number"], .fld select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
+.fld input[type="range"] { width: 100%; }
+.fld .pair { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: center; }
+.fld.pair2 { grid-template-columns: 1fr 1fr; gap: 12px; }
+.fin-out { overflow-x: auto; }
+.fin-out th { position: static; white-space: normal; }
+.fin-out td:first-child { color: var(--ink-2); white-space: normal; }
+.fin-out tr.em td { font-weight: 600; color: var(--ink); }
+.fin-out tr.gap td { border-bottom: 0; padding-top: 12px; }
+.fin-warn { color: var(--flag); font-size: 13px; }
 details { color: var(--ink-2); font-size: 14px; }
 details summary { cursor: pointer; color: var(--ink); font-weight: 600; }
 details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
@@ -197,8 +221,9 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     <h2>Asking price against age</h2>
     <p id="curve-text"></p>
     <div id="odd-callout"></div>
+    <div class="ctl"><span>Show</span><div class="chips" id="price-view"></div></div>
     <div class="figure" id="fig-price"></div>
-    <p class="note">The line is the typical Polestar asking price for this motor with Plus, Pilot and Climate, driven the miles a year set above. Dots above the line are priced high for their spec, dots below are cheap. A red ring marks a car missing packs that almost every car of its model year has; a dashed green ring marks a car declared accident-free.</p>
+    <p class="note">The dark line is the typical Polestar asking price for this motor with the 2024-on powertrain, Plus, Pilot and Climate, driven the miles a year set above. The grey line is the same for cars built before MY2024 (hollow marks), which can't have Climate. Each line is dashed where no car of that kind is on sale. A car with fewer packs, or more miles than the line assumes, sits below its line even when it's fairly priced. "Like-for-like" moves each car to the price it would have with its line's packs and mileage, keeping how far it's priced above or below typical, so above the line means dear and below means cheap. A red ring marks a car missing packs that almost every car of its model year has; a dashed green ring marks a car declared accident-free.</p>
   </section>
 
   <section>
@@ -217,6 +242,36 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     </div>
     <div class="table-wrap"><table id="buys"></table></div>
     <button class="more" id="more" type="button"></button>
+  </section>
+
+  <section>
+    <h2>Lowest prices seen</h2>
+    <p id="lows-text"></p>
+    <div class="table-wrap"><table id="lows"></table></div>
+    <div id="lows-chart"></div>
+    <p class="note">Every car with Plus and Pilot (Pilot lite counts on MY2022-23) for the selected motor, listed or gone, since recording began. The lowest seen is the lowest asking price recorded for any of them, with the date it was first seen at that price. A car that left the site may have been reserved or withdrawn rather than sold.</p>
+  </section>
+
+  <section id="finance">
+    <h2>Finance calculator</h2>
+    <p id="fin-text"></p>
+    <div class="figure fin">
+      <div class="fin-in">
+        <label class="fld"><span>Car</span><select id="fin-car"></select></label>
+        <div class="fld pair2">
+          <label class="fld"><span>Price</span><input id="fin-price" type="number" min="0" step="10" inputmode="numeric"></label>
+          <label class="fld"><span>APR %</span><input id="fin-apr" type="number" min="0" max="40" step="0.01" inputmode="decimal"></label>
+        </div>
+        <label class="fld"><span>Deposit <small id="fin-dep-pct"></small></span><span class="pair"><input id="fin-dep-range" type="range" min="0" step="100" aria-label="Deposit"><input id="fin-dep" type="number" min="0" step="100" inputmode="numeric" aria-label="Deposit in pounds"></span></label>
+        <div class="fld"><span>Number of monthly payments</span><div class="chips" id="fin-term"></div></div>
+        <div class="fld pair2">
+          <label class="fld"><span>Annual mileage</span><input id="fin-mpy" type="number" min="6000" max="25000" step="1000" inputmode="numeric"></label>
+          <label class="fld"><span>Optional final payment</span><input id="fin-ofp" type="number" min="0" step="0.01" inputmode="decimal"><small id="fin-ofp-src"></small></label>
+        </div>
+      </div>
+      <div class="fin-out"><table id="fin-out"></table><p class="fin-warn" id="fin-warn"></p></div>
+    </div>
+    <p class="note" id="fin-note"></p>
   </section>
 
   <section>
@@ -273,6 +328,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
         <li>Price cuts can only be seen from when recording began. The cut % is the net fall from the first recorded price. "Wholesale" is Polestar's order-flow field: set to Wholesale rather than Retail, it most likely means the car is heading to trade.</li>
         <li>A reserved car drops off the site. "Reserved and released" counts reservations that ended with the car going back on sale; "re-listed" counts orders that fell away.</li>
         <li>Trends are rebuilt from the recorded history: when each car appeared, every price change, and when it left or came back. Mileage is only stored as its latest value, so past ages use today's mileage.</li>
+        <li>The price lines are drawn for one spec each. Older cars on sale are mostly pre-MY2024 cars with fewer packs and more miles, so they sit well under the 2024-on line; the price model still values each of them for its own spec. Alternative age curves (an extra bend at 3 years, a piecewise-linear curve) were tested in cross-validation on 27 Oct and fitted older cars only slightly better while giving unstable curves, so the model keeps its shape.</li>
+        <li>The finance calculator uses Polestar Finance's own arithmetic, matched to the penny against eight quotes on the website on 27 Oct 2026: the APR compounded monthly, payments starting a month after the deposit, and the optional final payment a month after the last one. The website sets the optional final payment per car, term and mileage, and the deposit doesn't change it. Until you type in the figure from the car's page, the calculator uses an estimate fitted to the quotes checked.</li>
       </ul>
     </details>
   </section>
@@ -474,6 +531,9 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     minYear: store.get("minYear", 2024),
     sort: { key: "costYr", dir: 1 },
     limit: 20,
+    priceView: store.get("priceView", "ask"),
+    // Finance calculator; deposit, price and mileage start from the car and the page's settings when not yet set.
+    fin: { car: store.get("finCar", null), price: store.get("finPrice", null), deposit: store.get("finDeposit", null), n: store.get("finTerm", 48), mpy: store.get("finMpy", null), apr: store.get("finApr", 10.9) },
   };
   if (!MOTORS.some((m) => m.key === state.motor)) state.motor = "LRS";
 
@@ -523,7 +583,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   function scatter(container, { points, yOf, yFmt, yTitle, curves = [], yZero = false, tip }) {
     const anyOdd = points.some((p) => p.missing.length);
     container.innerHTML = `<div class="legend">${TIERS.map((t) => legendItem(`<path d="${shapePath(t.shape, 0, 0, 4.5)}" fill="${t.color}"/>`, t.label)).join("")}
-      ${legendItem(`<path d="M-6,0H6" stroke="var(--curve)" stroke-width="2"/>`, "Typical price, Plus + Pilot + Climate")}
+      ${curves.map((c) => legendItem(`<path d="M-6,0H6" class="curve ${c.cls || ""}"/>`, c.legend)).join("")}
+      ${points.some((p) => !p.gen2) ? legendItem(`<path d="${shapePath("circle", 0, 0, 4)}" fill="var(--surface)" stroke="var(--ink-2)" stroke-width="1.6"/>`, "Hollow: built before MY2024") : ""}
       ${anyOdd ? legendItem(`<circle r="5" class="flag-ring"/>`, "Unusual spec for its year") : ""}
       ${points.some((p) => p.est) ? legendItem(`<path d="${shapePath("circle", 0, 0, 4.5)}" fill="var(--muted)" fill-opacity="0.35" stroke="var(--muted)" stroke-width="1.2"/>`, "Faded: rough estimate") : ""}
       ${points.some((p) => p.accidentFree) ? legendItem(`<circle r="5" class="af-ring"/>`, "Declared accident-free") : ""}</div>`;
@@ -543,15 +604,16 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-title" }, svg).textContent = "age since first registration →";
     for (const c of curves) {
       const pts = c.pts.filter(([a]) => a <= xMax);
-      const solid = pts.filter(([a]) => a <= c.solidTo), ghost = pts.filter(([a]) => a >= c.solidTo);
+      // Solid up to the oldest car of its kind on sale, dashed beyond; the two parts share a point so they join up.
+      const solid = pts.filter(([a]) => a <= c.solidTo), ghost = pts.filter(([a]) => a >= Math.floor(c.solidTo));
       const d = (ps) => ps.map(([a, v], i) => `${i ? "L" : "M"}${xs(a).toFixed(1)},${yv(v).toFixed(1)}`).join("");
-      if (solid.length > 1) el("path", { d: d(solid), class: "curve" }, svg);
-      if (ghost.length > 1) el("path", { d: d(ghost), class: "curve ghost" }, svg);
+      if (solid.length > 1) el("path", { d: d(solid), class: `curve ${c.cls || ""}` }, svg);
+      if (ghost.length > 1) el("path", { d: d(ghost), class: `curve ghost ${c.cls || ""}` }, svg);
     }
     const g = el("g", {}, svg);
     const drawn = points.map((p) => {
-      const t = tierOf(p.tier), x = xs(p.age), y = yv(yOf(p));
-      const n = el("path", { d: shapePath(t.shape, x, y, 4.6), fill: t.color, class: "pt" + (p.est ? " est" : "") }, g);
+      const t = tierOf(p.tier), x = xs(p.age), y = yv(yOf(p)), hollow = !p.gen2;
+      const n = el("path", { d: shapePath(t.shape, x, y, 4.6), fill: hollow ? "var(--surface)" : t.color, color: t.color, class: "pt" + (p.est ? " est" : "") + (hollow ? " hollow" : "") }, g);
       if (p.est) n.setAttribute("stroke", t.color);
       return { p, x, y, n };
     });
@@ -686,14 +748,33 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   }
 
   function renderPrice() {
-    const k = state.motor;
-    const f = (a) => typical(refCar(k, a, state.mpy));
+    const k = state.motor, mine = motorCars();
+    // One line per powertrain, each with Plus, Pilot and (where it exists) Climate at the miles a year set above.
+    const line = (gen2) => (a) => typical({ ...refCar(k, a, state.mpy), gen2, climate: gen2 });
+    const f = line(true), fOld = line(false);
+    const ages = (gen2) => (mine.some((r) => r.gen2 === gen2) ? mine : listed).filter((r) => r.gen2 === gen2).map((r) => r.age).sort((a, b) => a - b);
+    const newAges = ages(true), oldAges = ages(false);
+    const newTo = newAges.length ? newAges[newAges.length - 1] : maxAge;
     const pts = []; for (let a = 0; a <= 84; a += 1) pts.push([a, f(a)]);
+    const curves = [{ pts, solidTo: newTo, legend: "Typical, 2024-on with Plus + Pilot + Climate" }];
+    if (oldAges.length) {
+      // Start where most pre-2024 cars are, so an odd late-registered one doesn't stretch the line back towards new.
+      const from = Math.floor(oldAges[Math.floor(oldAges.length * 0.05)]), oldPts = [];
+      for (let a = from; a <= 84; a += 1) oldPts.push([a, fOld(a)]);
+      curves.push({ pts: oldPts, solidTo: oldAges[oldAges.length - 1], cls: "old", legend: "Typical, pre-2024 with Plus + Pilot" });
+    }
+    const oldMid = oldAges.length ? oldAges[oldAges.length >> 1] : 48;
     document.getElementById("curve-text").textContent =
-      `For a ${motorLabel()} with Plus, Pilot and Climate the typical asking price falls from ${gbp(f(0))} new to ${gbp(f(6))} at six months and ${gbp(f(12))} at a year. Over the next three years it loses a further ${gbp(f(12) - f(48))}. Most of the loss happens in the first year, then it slows sharply.`;
+      `For a ${motorLabel()} with the 2024-on powertrain, Plus, Pilot and Climate the typical asking price falls from ${gbp(f(0))} new to ${gbp(f(6))} at six months and ${gbp(f(12))} at a year, then by about ${gbp((f(12) - f(48)) / 3)} a year. ` +
+      `The oldest 2024-on car on sale is ${ageText(newTo)} old, so past that the line is an estimate.` +
+      (oldAges.length ? ` Older cars were built before MY2024 with the previous powertrain and typically sell for ${((1 - fOld(oldMid) / f(oldMid)) * 100).toFixed(0)}% less at the same age, so they follow the grey line. Most also have fewer packs and more miles than either line assumes, which puts them lower still.` : "");
+    const lfl = state.priceView === "lfl";
+    chips("price-view", [{ key: "ask", label: "Asking price" }, { key: "lfl", label: "Like-for-like" }], (v) => v === state.priceView, (v) => { state.priceView = v; store.set("priceView", v); renderPrice(); });
+    // Like-for-like: the car's price with its line's packs and mileage, keeping how far it is from typical.
+    const yOf = lfl ? (r) => line(r.gen2)(r.age) * (1 + r.vsTypical) : (r) => r.price;
     scatter(document.getElementById("fig-price"), {
-      points: motorCars(), yOf: (r) => r.price, yFmt: gbpK, yTitle: "Asking price",
-      curves: [{ pts, solidTo: maxAge }], tip: (r) => carTip(r),
+      points: mine, yOf, yFmt: gbpK, yTitle: lfl ? "Like-for-like price" : "Asking price",
+      curves, tip: (r) => carTip(r, lfl ? [["Like-for-like", gbp(yOf(r))]] : []),
     });
   }
 
@@ -701,12 +782,13 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const k = state.motor, N = state.hold;
     const f = (a) => typical(refCar(k, a, state.mpy));
     const pts = []; for (let a = 0; a <= 84; a += 1) pts.push([a, (f(a) - f(a + N * 12)) / N]);
-    const ms = motorCars().map((r) => { const own = ownership(r); return Object.assign(r, { own, est: own.extrapolated }); });
+    // Copies, so the faded "estimate" marks don't carry over into the price chart when it's redrawn.
+    const ms = motorCars().map((r) => { const own = ownership(r); return { ...r, own, est: own.extrapolated }; });
     document.getElementById("hold-text").textContent =
       `Bought new and kept ${N} year${N > 1 ? "s" : ""} at ${state.mpy.toLocaleString("en-GB")} miles a year, a ${motorLabel()} costs about ${gbp(pts[0][1])} a year in depreciation. Bought at 12 months it's ${gbp(pts[12][1])} a year, and at 30 months ${gbp(pts[30][1])}. Cars below the line are cheaper to own than their age suggests, usually because they're priced under typical.`;
     scatter(document.getElementById("fig-hold"), {
       points: ms, yOf: (r) => r.own.costYr, yFmt: gbpK, yTitle: "Depreciation per year", yZero: true,
-      curves: [{ pts, solidTo: Math.max(0, maxAge - N * 12) }],
+      curves: [{ pts, solidTo: Math.max(0, maxAge - N * 12), legend: "Typical, 2024-on with Plus + Pilot + Climate" }],
       tip: (r) => carTip(r, [[`Typical in ${N}y`, gbp(r.own.resale)], ["Cost a year", gbp(r.own.costYr)]]),
     });
   }
@@ -717,12 +799,14 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     return `<span class="note-icon" tabindex="0" role="img" title="${esc(text)}" aria-label="${esc(text)}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5h10a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.5v-2.5H3A1.5 1.5 0 0 1 1.5 10V4A1.5 1.5 0 0 1 3 2.5z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M4.5 6h7M4.5 8.5h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></span>`;
   };
 
+  const finButton = (r) => `<button type="button" class="icon-btn fin-btn" data-id="${esc(r.id)}" title="Monthly payments for this car" aria-label="Monthly payments for this car"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="1.5" width="10" height="13" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 4.75h5M6 8h.01M8 8h.01M10 8h.01M6 11h.01M8 11h.01M10 11h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>`;
+
   const COLS = [
     { key: "model_year", label: "MY", cls: "l", fmt: (r) => `<span class="dot" style="background:${tierOf(r.tier).color}"></span>${r.model_year}` },
     { key: "packs", label: "Packs", cls: "l", fmt: (r) => esc(r.packs) + (r.missing.length ? `<span class="pill flag" title="Most MY${r.model_year}s have ${esc(listJoin(r.missing))}">no ${esc(listJoin(r.missing))}</span>` : "") + (r.accidentFree ? `<span class="pill ok" title="Polestar declares this car accident-free">accident-free</span>` : "") + (r.note ? noteIcon(r) : "") },
     { key: "miles", label: "Miles", fmt: (r) => r.miles.toLocaleString("en-GB") },
     { key: "age", label: "Age", fmt: (r) => { const a = r.age < 24 ? Math.round(r.age) + "m" : (r.age / 12).toFixed(1) + "y"; return r.plate ? `<span class="plate" tabindex="0" title="${esc(plateLabel(r.plate))}, registered ${r.reg.toLocaleDateString("en-GB", { dateStyle: "medium" })}">${a}</span>` : a; } },
-    { key: "price", label: "Price", fmt: (r) => gbp(r.price) + (r.price < r.firstPrice ? `<span class="pill good" title="Cut since recording began">−${gbp(r.firstPrice - r.price)}</span>` : "") + (r.dealerPrice && r.dealerPrice !== r.price ? `<span class="pill" title="Polestar's dealer price field; when above the asking price it's probably the price before a cut">dealer ${gbp(r.dealerPrice)}</span>` : "") },
+    { key: "price", label: "Price", fmt: (r) => gbp(r.price) + (r.price < r.firstPrice ? `<span class="pill good" title="Cut since recording began">−${gbp(r.firstPrice - r.price)}</span>` : "") + (r.dealerPrice && r.dealerPrice !== r.price ? `<span class="pill" title="Polestar's dealer price field; when above the asking price it's probably the price before a cut">dealer ${gbp(r.dealerPrice)}</span>` : "") + finButton(r) },
     { key: "vsTypical", label: "vs typical", fmt: (r) => `<span class="${r.vsTypical < -0.03 ? "good" : r.vsTypical > 0.05 ? "bad" : ""}">${pct(r.vsTypical)}</span>` },
     { key: "costYr", label: "Cost/yr", fmt: (r) => gbp(r.own.costYr) + (r.own.extrapolated ? '<span title="Rough estimate: selling it means guessing prices past the oldest car on sale">*</span>' : "") },
     { key: "daysListed", label: "Listed", fmt: (r) => Math.round(r.daysListed) + "d" + (r.relisted ? `<span class="pill" title="Marked sold, then came back on sale">re-listed ${r.relisted}×</span>` : "") + (r.arrival ? `<span class="pill" title="Listed before it reaches the dealer">arrives ${fmtDate(r.arrival)}</span>` : "") },
@@ -739,6 +823,10 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       <tbody>${rows.slice(0, state.limit).map((r) => `<tr>${COLS.map((c) => `<td class="${c.cls || ""}">${c.fmt(r)}</td>`).join("")}</tr>`).join("") || `<tr><td class="l" colspan="${COLS.length}">No listed cars match these filters.</td></tr>`}</tbody>`;
     t.querySelectorAll("th button").forEach((b) => b.addEventListener("click", () => {
       const k = b.dataset.key; state.sort = { key: k, dir: state.sort.key === k ? -state.sort.dir : 1 }; renderTable();
+    }));
+    t.querySelectorAll(".fin-btn").forEach((b) => b.addEventListener("click", () => {
+      state.fin.car = b.dataset.id; store.set("finCar", state.fin.car); renderFinance();
+      document.getElementById("finance").scrollIntoView({ behavior: "smooth", block: "start" });
     }));
     const more = document.getElementById("more");
     more.hidden = rows.length <= 20;
@@ -988,6 +1076,151 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       ` The median price and typical price charts move when the mix of cars on sale changes. The same-cars chart only moves when dealers reprice, so it shows how much of the change is real price cuts.`;
   }
 
+  // ---- lowest prices seen ---------------------------------------------------------
+  function renderLows() {
+    const pool = cars.filter((r) => r.motorKey === state.motor && r.tier === "full");
+    const years = [...new Set(pool.map((r) => r.model_year))].sort((a, b) => b - a);
+    const rows = years.map((y) => {
+      const rs = pool.filter((r) => r.model_year === y);
+      const now = rs.filter((r) => r.listed).sort((a, b) => a.price - b.price)[0] || null;
+      // Every recorded price counts, including cars that have since gone; a tie goes to the first time it was seen.
+      let low = null;
+      for (const r of rs) for (const [d, p] of r.prices) if (!low || p < low.p || (p === low.p && ts(d) < low.t)) low = { r, p, t: ts(d) };
+      return { y, n: rs.length, now, low };
+    });
+    const about = (r) => `${r.miles.toLocaleString("en-GB")} mi · ${esc(ageText(r.age))} · ${esc(r.dealer)}`;
+    const lowCar = ({ r, p }, now) => {
+      if (now && r === now && r.price === p) return "This car, still on sale";
+      const car = `${r.miles.toLocaleString("en-GB")} mi, ${esc(r.dealer)}`;
+      if (!r.listed) return `${car}<span class="sub">left the site ${fmtDate(new Date(r.gone_since))}</span>`;
+      return `${car}<span class="sub">${r.price === p ? "still on sale" : `now ${gbp(r.price)}`}</span>`;
+    };
+    document.getElementById("lows").innerHTML = `<thead><tr><th class="l">Model year</th><th class="l">Cheapest now</th><th>Lowest seen</th><th class="l">That car</th></tr></thead><tbody>${rows.map(({ y, n, now, low }) => `<tr>
+      <td class="l">MY${y}<span class="sub">${n} car${n === 1 ? "" : "s"} seen</span></td>
+      <td class="l">${now ? `<a href="${esc(now.url)}" target="_blank" rel="noopener">${gbp(now.price)}</a>${now.price > low.p ? `<span class="pill" title="Above the lowest price seen">+${gbp(now.price - low.p)}</span>` : ""}<span class="sub">${about(now)}</span>` : `<span class="sub">None on sale</span>`}</td>
+      <td>${gbp(low.p)}<span class="sub">${fmtDate(new Date(low.t))}</span></td>
+      <td class="l">${lowCar(low, now)}</td></tr>`).join("") || `<tr><td class="l" colspan="4">None seen yet.</td></tr>`}</tbody>`;
+
+    const recent = rows.filter((x) => x.y >= 2024 && x.now);
+    const atLow = recent.filter((x) => x.now.price <= x.low.p), above = recent.filter((x) => x.now.price > x.low.p);
+    document.getElementById("lows-text").textContent =
+      `The cheapest ${motorLabel()} with Plus and Pilot of each model year on sale now, against the lowest asking price recorded since ${STARTED.toLocaleDateString("en-GB", { dateStyle: "long" })}. ` +
+      (atLow.length ? `${listJoin(atLow.map((x) => `MY${x.y}`))} ${atLow.length > 1 ? "are" : "is"} at the lowest yet. ` : "") +
+      above.map((x) => `MY${x.y}'s cheapest is ${gbp(x.now.price - x.low.p)} above its low of ${gbp(x.low.p)} on ${fmtDate(new Date(x.low.t))}.`).join(" ");
+
+    const box = document.getElementById("lows-chart");
+    const times = sampleTimes();
+    if ((times[times.length - 1] - times[0]) / DAY < 2 || !years.length) {
+      box.className = "";
+      box.innerHTML = `<div class="empty"><h3>The day-by-day chart starts once there's a few days of history</h3><p>It shows the cheapest car on sale for each model year at the end of each day.</p></div>`;
+      return;
+    }
+    // The four newest model years, oldest to newest along the ordinal ramp.
+    const show = years.slice(0, 4).reverse(), ramp = ["var(--o1)", "var(--o2)", "var(--o3)", "var(--o4)"].slice(4 - show.length);
+    box.className = "figure";
+    lineChart(box, {
+      title: `Cheapest on sale each day, ${motorLabel()} with Plus and Pilot`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
+      series: show.map((y, i) => ({ label: `MY${y}`, color: ramp[i], pts: times.map((t) => {
+        const ps = pool.filter((c) => c.model_year === y && onSale(c, t)).map((c) => priceAt(c, t));
+        return [t, ps.length ? Math.min(...ps) : NaN];
+      }) })),
+    });
+  }
+
+  // ---- finance ---------------------------------------------------------------------
+  // Polestar Finance's arithmetic, matched to the penny against quotes on the website (27 Oct 2026): the monthly rate is
+  // the APR compounded monthly, payments start a month after the deposit, and on Polestar Choices (PCP) the optional
+  // final payment falls a month after the last one. The site's "fixed rate of interest" is the APR as a flat rate.
+  const TERMS = [24, 30, 36, 42, 48];
+  const CAPS = { pcp: 0.3, hp: 0.35 }; // the website's largest deposit, as a share of the price
+  function quote({ price, deposit, n, apr, balloon = 0 }) {
+    const r = (1 + apr / 100) ** (1 / 12) - 1, a = r ? (1 - (1 + r) ** -n) / r : n;
+    const credit = price - deposit;
+    const monthly = Math.round(((credit - balloon * (1 + r) ** -(n + 1)) / a) * 100) / 100;
+    const total = deposit + n * monthly + balloon;
+    return { credit, monthly, total, interest: total - price, months: n + (balloon ? 1 : 0), flat: (n / a - 1) / (n / 12) };
+  }
+  // Stand-in for the optional final payment the lender sets for each car, fitted to the quotes checked on 27 Oct 2026:
+  // about half the price over 48 months, more on shorter terms, a little less at high mileage. It came within 15% of them.
+  const ofpEstimate = (price, n, mpy) => Math.round(price * (0.5 + 0.0055 * (48 - n) - 0.0017 * ((mpy - 6000) / 1000) * (n / 48)));
+  const ofpMine = store.get("ofp", {});
+  const gbp2 = (n) => "£" + n.toLocaleString("en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const $ = (id) => document.getElementById(id);
+  // Don't rewrite a field while someone is typing in it.
+  const setVal = (input, v) => { if (document.activeElement !== input) input.value = v; };
+
+  function renderFinance() {
+    const f = state.fin, list = [...motorCars()].sort((a, b) => a.price - b.price);
+    if (f.car !== "custom" && !list.some((r) => r.id === f.car)) {
+      // Start from the cheapest car to own in the best buys filters.
+      const best = motorCars().filter(inFilters).map((r) => ({ r, c: ownership(r).costYr })).sort((a, b) => a.c - b.c)[0];
+      f.car = best ? best.r.id : list[0] ? list[0].id : "custom";
+    }
+    $("fin-car").innerHTML = list.map((r) => `<option value="${esc(r.id)}">${gbp(r.price)} · MY${r.model_year} · ${esc(r.packs)} · ${r.miles.toLocaleString("en-GB")} mi · ${esc(r.dealer)}</option>`).join("") + `<option value="custom">Another price</option>`;
+    $("fin-car").value = f.car;
+    updateFinance();
+  }
+
+  function updateFinance() {
+    const f = state.fin, car = listed.find((r) => r.id === f.car);
+    const price = car ? car.price : Math.max(1000, f.price || 30000);
+    f.mpy = Math.min(25000, Math.max(6000, f.mpy || state.mpy));
+    const dep = Math.max(0, Math.min(f.deposit ?? Math.floor(price * CAPS.pcp), price));
+    const key = `${car ? car.id : "£" + price}:${f.n}:${f.mpy}`, typed = ofpMine[key];
+    const balloon = typed ?? ofpEstimate(price, f.n, f.mpy);
+    setVal($("fin-price"), price); setVal($("fin-apr"), f.apr); setVal($("fin-mpy"), f.mpy); setVal($("fin-dep"), dep);
+    $("fin-dep-range").max = price; setVal($("fin-dep-range"), dep);
+    $("fin-dep-pct").textContent = `${((dep / price) * 100).toFixed(0)}% of the price`;
+    setVal($("fin-ofp"), typed ?? ""); $("fin-ofp").placeholder = String(balloon);
+    $("fin-ofp-src").textContent = typed == null ? "estimate: copy it from the car's page" : "from the car's page";
+    chips("fin-term", TERMS.map((n) => ({ key: String(n), label: String(n) })), (k) => +k === f.n, (k) => { f.n = +k; store.set("finTerm", f.n); updateFinance(); });
+
+    const q = { price, deposit: dep, n: f.n, apr: f.apr };
+    const pcp = quote({ ...q, balloon }), hp = quote(q);
+    const cap = { pcp: Math.floor(price * CAPS.pcp), hp: Math.floor(price * CAPS.hp) };
+    const atCap = { pcp: quote({ ...q, deposit: Math.min(dep, cap.pcp), balloon }), hp: quote({ ...q, deposit: Math.min(dep, cap.hp) }) };
+    const pcpOk = pcp.monthly > 0 && dep < price;
+    const pctRate = (x) => (x * 100).toFixed(2) + "%";
+    const row = (label, a, b, cls = "") => `<tr class="${cls}"><td class="l">${label}</td><td>${a}</td><td>${b}</td></tr>`;
+    const saved = (k, qq) => dep > cap[k] && qq.monthly > 0 ? `${gbp2(atCap[k].monthly - qq.monthly)} a month<span class="sub">${gbp(atCap[k].interest - qq.interest)} less interest</span>` : "–";
+    $("fin-out").innerHTML = `<thead><tr><th class="l"></th><th>Polestar Choices (PCP)</th><th>Purchase Plan (HP)</th></tr></thead><tbody>` +
+      row("Monthly payments", pcpOk ? gbp2(pcp.monthly) : "–", dep < price ? gbp2(hp.monthly) : "–", "em") +
+      row("On the road price", gbp2(price), gbp2(price)) +
+      row("Total amount payable", pcpOk ? gbp2(pcp.total) : "–", gbp2(hp.total)) +
+      row("Amount of credit", gbp2(pcp.credit), gbp2(hp.credit)) +
+      row("Optional final payment", gbp2(balloon) + (typed == null ? `<span class="sub">estimate</span>` : ""), "–") +
+      row("Duration of agreement", `${pcp.months} months`, `${hp.months} months`) +
+      row("Fixed rate of interest", pctRate(pcp.flat), pctRate(hp.flat)) +
+      row("APR", pctRate(f.apr / 100), pctRate(f.apr / 100)) +
+      row("Interest", pcpOk ? gbp2(pcp.interest) : "–", gbp2(hp.interest), "gap") +
+      row("Website's largest deposit", `${gbp(cap.pcp)} (30%)`, `${gbp(cap.hp)} (35%)`) +
+      (dep > cap.pcp ? row("Monthly at that deposit", gbp2(atCap.pcp.monthly), dep > cap.hp ? gbp2(atCap.hp.monthly) : "–") + row("Your bigger deposit saves", pcpOk ? saved("pcp", pcp) : "–", saved("hp", hp)) : "") +
+      `</tbody>`;
+    $("fin-warn").textContent = dep >= price ? "The deposit covers the whole price, so there's nothing to finance."
+      : pcp.credit < balloon ? `On Polestar Choices this deposit leaves less to borrow (${gbp(pcp.credit)}) than the optional final payment, so the balance would grow rather than shrink. Polestar Finance is unlikely to offer that; the Purchase Plan suits a deposit this large.` : "";
+  }
+
+  function setupFinance() {
+    const f = state.fin, save = () => { for (const [k, v] of Object.entries({ finCar: f.car, finPrice: f.price, finDeposit: f.deposit, finMpy: f.mpy, finApr: f.apr })) store.set(k, v); };
+    $("fin-car").addEventListener("change", (e) => {
+      f.car = e.target.value;
+      if (f.car === "custom") f.price = +$("fin-price").value || f.price;
+      save(); updateFinance();
+    });
+    $("fin-price").addEventListener("input", (e) => { if (!+e.target.value) return; f.car = "custom"; f.price = +e.target.value; $("fin-car").value = "custom"; save(); updateFinance(); });
+    for (const id of ["fin-dep", "fin-dep-range"]) $(id).addEventListener("input", (e) => { if (e.target.value === "") return; f.deposit = Math.max(0, +e.target.value); save(); updateFinance(); });
+    $("fin-mpy").addEventListener("change", (e) => { f.mpy = +e.target.value; save(); updateFinance(); });
+    $("fin-apr").addEventListener("input", (e) => { if (e.target.value === "" || +e.target.value < 0) return; f.apr = +e.target.value; save(); updateFinance(); });
+    $("fin-ofp").addEventListener("input", (e) => {
+      const car = listed.find((r) => r.id === f.car), price = car ? car.price : f.price;
+      const key = `${car ? car.id : "£" + price}:${f.n}:${f.mpy}`;
+      if (e.target.value === "" || !(+e.target.value > 0)) delete ofpMine[key]; else ofpMine[key] = +e.target.value;
+      store.set("ofp", ofpMine); updateFinance();
+    });
+    $("fin-text").textContent = "Polestar Finance's two plans side by side, worked out the way the website does it but without its limit on the deposit: 30% of the price on Polestar Choices (PCP) and 35% on the Purchase Plan (HP). Pick a car here, or with the calculator icon in the best buys table, or type a price.";
+    $("fin-note").textContent = "Rates as the website quoted them on 27 Oct 2026: 10.90% APR, for orders placed before 31 Oct 2026, subject to status. Change the APR if the offer changes. The optional final payment is the lender's guaranteed future value for that car, term and mileage, and the deposit doesn't change it. Until you type in the figure shown on the car's page it's estimated, which can be some way off for an individual car; a typed figure is remembered for that car, term and mileage. A PCP is built for the final payment to be less than the amount borrowed, so a very large deposit suits the Purchase Plan better. On the cars checked, Polestar Choices charged 14.90p a mile over the agreed mileage.";
+  }
+
   // ---- controls ----------------------------------------------------------------
   function chips(id, items, isOn, onClick) {
     const box = document.getElementById(id);
@@ -1015,9 +1248,10 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   mpy.addEventListener("input", () => { state.mpy = +mpy.value; store.set("mpy", state.mpy); renderAll(); });
   document.getElementById("more").addEventListener("click", () => { state.limit = state.limit > 20 ? 20 : Infinity; renderTable(); });
 
-  function renderAll() { DEALERS = computeDealers(); renderControls(); renderVerdict(); renderOddCallout(); renderPrice(); renderHold(); renderTable(); renderDealers(); renderPremiums(); renderSpeed(); renderCuts(); renderTrends(); }
+  function renderAll() { DEALERS = computeDealers(); renderControls(); renderVerdict(); renderOddCallout(); renderPrice(); renderHold(); renderTable(); renderLows(); renderFinance(); renderDealers(); renderPremiums(); renderSpeed(); renderCuts(); renderTrends(); }
   renderHeader();
+  setupFinance();
   renderAll();
-  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderPrice(); renderHold(); renderPremiums(); renderTrends(); }, 150); });
+  let rt; window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { renderPrice(); renderHold(); renderLows(); renderPremiums(); renderTrends(); }, 150); });
 })();
 </script>

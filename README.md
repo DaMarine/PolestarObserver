@@ -70,7 +70,9 @@ python3 market.py report            # writes market.html; open it in a browser
 
 The page fits a price model (age, mileage, motor, packs) to the cars currently listed, plots asking
 price and the depreciation you'd pay over a chosen ownership period, and ranks the listed cars by it.
-`MARKET_FILE` overrides where the history is kept.
+It also tracks the lowest price seen for each model year with Plus and Pilot, and has a finance
+calculator that works out Polestar Finance's PCP and HP payments the way the website does, without the
+website's cap on the deposit. `MARKET_FILE` overrides where the history is kept.
 
 ## Configuration (env vars)
 
