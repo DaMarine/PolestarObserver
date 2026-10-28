@@ -223,7 +223,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     <div id="odd-callout"></div>
     <div class="ctl"><span>Show</span><div class="chips" id="price-view"></div></div>
     <div class="figure" id="fig-price"></div>
-    <p class="note">The dark line is the typical Polestar asking price for this motor with the 2024-on powertrain, Plus, Pilot and Climate, driven the miles a year set above. The grey line is the same for cars built before MY2024 (hollow marks), which can't have Climate. Each line is dashed where no car of that kind is on sale. A car with fewer packs, or more miles than the line assumes, sits below its line even when it's fairly priced. "Like-for-like" moves each car to the price it would have with its line's packs and mileage, keeping how far it's priced above or below typical, so above the line means dear and below means cheap. A red ring marks a car missing packs that almost every car of its model year has; a dashed green ring marks a car declared accident-free.</p>
+    <p class="note">The dark line is the typical Polestar asking price for a MY2026 or newer car with this motor and the Prime pack (Plus, Pilot and Climate), driven the miles a year set above. MY2024-25 cars have the same powertrain, but the model prices MY2026 or newer separately, so they can sit a little off it (the text above gives the gap). The grey line is the same for cars built before MY2024 (hollow marks), which can't have Climate. Each line is dashed where no car of that kind is on sale. A car with fewer packs, or more miles than the line assumes, sits below its line even when it's fairly priced. "Like-for-like" moves each car to the price it would have as its line's car, keeping how far it's priced above or below typical, so above the line means dear and below means cheap. A red ring marks a car missing packs that almost every car of its model year has; a dashed green ring marks a car declared accident-free.</p>
   </section>
 
   <section>
@@ -316,9 +316,9 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       <summary>How this is worked out, and its limits</summary>
       <ul>
         <li>The only source is Polestar UK's approved pre-owned site, read from the same API as its search page. Prices are dealer asking prices, not what cars sold for, and other dealers and private sales aren't included.</li>
-        <li>"Typical price" comes from a regression of log asking price on age (curved, so early months count for more), mileage, motor, Plus, Pilot, Pilot lite, Pro, Climate, and whether the car has the 2024-on 82 kWh powertrain. It is refitted every time this page is built.</li>
+        <li>"Typical price" comes from a regression of log asking price on age (curved, so early months count for more), mileage, motor, Plus, Pilot, Pilot lite, Pro, Climate, whether the car has the 2024-on 82 kWh powertrain, and whether it's MY2026 or newer. It is refitted every time this page is built, to every car on sale and every car that left the site in the last 60 days, at its last asking price and its age when it left. Cars that left get their own price level, since the cheaper ones tend to go first, so typical stays the typical price of a car on sale.</li>
         <li>A pack can't be worth less than nothing. If the data gives a pack a negative value, which happens when too few cars differ by it, the pack is left out and shown as not measurable yet.</li>
-        <li>Every MY2025 car has Plus and Pilot, and every MY2026-27 car has Climate as well, so pack values are learnt from older cars where they vary. Climate exists almost only on young cars, so its value can't be separated from age until those cars get older.</li>
+        <li>Plus and Pilot were separate options up to MY2025. From MY2026 almost every car has the Prime pack, which bundles Plus, Pilot and Climate with privacy glass, so pack values are learnt from older cars where packs were separate. MY2026 or newer cars get their own price level against MY2024-25s of the same age, packs and miles, shown with the pack values. Prime can't be told apart from the model year, so that gap isn't charged to the packs, and resale assumes it lasts as the cars age.</li>
         <li>The price curve compares cars of different ages on sale today. It doesn't follow individual cars over years. The whole curve may drift down, so real future losses could be larger, most of all for young cars. The trend charts show whether that drift is happening.</li>
         <li>Days listed count from the car's first publish date in Polestar's status history, so a re-listed car keeps its full time on sale. "Re-listed" means the car was marked sold and then came back on sale. A car that leaves the site may have been reserved or withdrawn rather than sold.</li>
         <li>"Accident-free" is shown only when it's declared. Only one car has it, a long-listed car with a hand-written dealer note, so the box looks to be ticked by hand and almost never. A car without it isn't suspect.</li>
@@ -423,6 +423,18 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   const listed = cars.filter((c) => c.listed);
   const gone = cars.filter((c) => !c.listed);
 
+  const ts = (s) => new Date(s).getTime();
+  function onSale(c, t) {
+    if (t < ts(c.first_seen)) return false;
+    if (c.gone_since && t >= ts(c.gone_since)) return false;
+    return !(c.gaps || []).some(([a, b]) => t >= ts(a) && t < ts(b));
+  }
+  function priceAt(c, t) {
+    let p = c.prices[0][1];
+    for (const [d, v] of c.prices) if (ts(d) <= t) p = v;
+    return p;
+  }
+
   // Packs that almost every car of a model year has; a car without one is an unusual spec.
   // Pilot lite stands in for Pilot here, as it does for the spec tier.
   const hasPack = (r, p) => r.has[p] || (p === "Pilot" && !!r.pilot_lite);
@@ -450,9 +462,16 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     { name: "Pro pack", f: (r) => +!!r.pro, pack: true },
     { name: "Climate pack", f: (r) => +!!r.climate, pack: true },
     { name: "2024-on powertrain", f: (r) => +r.gen2 },
+    // MY2026-on cars sell a little under MY2024-25s of the same age and spec. Almost all have the Prime pack (Plus,
+    // Pilot, Climate), so this can't be told apart from Prime. Without it the gap was charged to the packs, mostly
+    // Pilot. It stays with a car as it ages, so their resale assumes the gap lasts. Not a pack: it can be negative.
+    { name: "MY2026 or newer", f: (r) => +(r.model_year >= 2026) },
     // Plate periods the car has been through. Age is already in the model, so this measures the step
     // at each plate change on its own. Without a plate (or for a reference car) it's the average, age/6.
     { name: "One plate older", f: (r) => r.plateOffset == null ? r.age / 6 : Math.floor((r.plateOffset + r.age) / 6) },
+    // Set only on fitting rows for cars that have left the site, which tend to be the cheaper ones. Predictions
+    // leave it at 0, so typical stays the typical asking price of a car on sale.
+    { name: "Left the site", f: (r) => +!!r.left },
   ];
   const FI = Object.fromEntries(FEATURES.map((f, i) => [f.name, i]));
   const vec = (r) => FEATURES.map((x) => x.f(r));
@@ -492,7 +511,19 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       active[worst] = false;
     }
   }
-  const model = fitModel(listed);
+  // The model is fitted to the cars on sale at time t, at that day's price, plus the cars that left the site in the
+  // FIT_DAYS before, at their last price and their age when they left. Pack values then build up as cars come and go
+  // rather than resetting to today's stock, which matters for Pilot: it rests on the dozen or so older cars where it varies.
+  const FIT_DAYS = 60;
+  function fitRows(t) {
+    return cars.flatMap((c) => {
+      if (onSale(c, t)) return [{ ...c, price: priceAt(c, t), age: Math.max(0, (t - c.reg) / MONTH) }];
+      const leftAt = c.gone_since ? ts(c.gone_since) : NaN;
+      return leftAt <= t && t - leftAt <= FIT_DAYS * DAY ? [{ ...c, price: priceAt(c, leftAt), age: Math.max(0, (leftAt - c.reg) / MONTH), left: true }] : [];
+    });
+  }
+  const fitted = fitRows(NOW.getTime());
+  const model = fitModel(fitted);
   const predict = (m, r) => Math.exp(vec(r).reduce((s, x, i) => s + x * m.coef[i], 0));
   const typical = (r) => predict(model, r);
   const maxAge = Math.max(...listed.map((r) => r.age));
@@ -519,7 +550,10 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     return `<span class="pill ${cls}" title="${esc(d.name)} prices a median ${esc(pct(d.med))} vs typical across ${d.n} cars">${pct(d.med)}</span>`;
   };
 
-  const refCar = (motorKey, age, mpy) => ({ motorKey, age, miles: Math.max(10, (age * mpy) / 12), plus: true, pilot: true, pilot_lite: false, pro: false, climate: true, gen2: true });
+  // The car behind the headline figures and the dark line: MY2026 or newer (the model treats them alike) with the Prime
+  // pack, which is Plus, Pilot and Climate.
+  const refCar = (motorKey, age, mpy) => ({ motorKey, age, miles: Math.max(10, (age * mpy) / 12), model_year: 2026, plus: true, pilot: true, pilot_lite: false, pro: false, climate: true, gen2: true });
+  const REF = "MY2026+ with Prime";
 
   // ---- state ---------------------------------------------------------------
   const store = { get(k, d) { try { return JSON.parse(localStorage.getItem("pv:" + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem("pv:" + k, JSON.stringify(v)); } catch {} } };
@@ -717,8 +751,10 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
 
   function renderHeader() {
     const days = Math.round((NOW - STARTED) / DAY);
+    const leftN = fitted.filter((r) => r.left).length;
     document.getElementById("lede").textContent =
-      `${listed.length} used Polestar 2s are on sale through Polestar UK. A price model fitted to their asking prices explains ${(model.r2 * 100).toFixed(0)}% of the differences between them, typically to within ±${(model.rmse * 100).toFixed(1)}%, using age, mileage, motor and packs. The rest of this page uses it to find which cars are cheapest to own.`;
+      `${listed.length} used Polestar 2s are on sale through Polestar UK. A price model fitted to their asking prices` +
+      (leftN ? `, and to the last asking prices of ${leftN} car${leftN === 1 ? "" : "s"} that left the site in the last ${FIT_DAYS} days,` : "") + ` explains ${(model.r2 * 100).toFixed(0)}% of the differences between them, typically to within ±${(model.rmse * 100).toFixed(1)}%, using age, mileage, motor and packs. The rest of this page uses it to find which cars are cheapest to own.`;
     document.getElementById("meta").textContent =
       `Built ${NOW.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · history recorded since ${STARTED.toLocaleDateString("en-GB", { dateStyle: "medium" })} (${days} day${days === 1 ? "" : "s"}) · ${gone.length} car${gone.length === 1 ? "" : "s"} seen leaving the site`;
   }
@@ -734,7 +770,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const sweet = ages.find((a) => costAt(a) <= floor * 1.15);
     const top = motorCars().map((r) => ({ r, o: ownership(r) })).sort((a, b) => a.o.costYr - b.o.costYr)[0];
     document.getElementById("verdict").innerHTML = [
-      [gbp(firstYear), `lost in the first year by a ${motorLabel()} with Plus, Pilot and Climate`],
+      [gbp(firstYear), `lost in the first year by a new ${motorLabel()} with the Prime pack`],
       [gbp(next3) + " a year", "lost on average across years two to four"],
       [`${sweet} months`, `age where owning for ${N} years gets within 15% of the lowest cost (${gbp(costAt(sweet))} a year vs ${gbp(costAt(0))} from new)`],
       top ? [gbp(top.o.costYr) + " a year", `cheapest ${motorLabel()} to own: MY${top.r.model_year}, ${top.r.packs}, ${top.r.miles.toLocaleString("en-GB")} mi at ${gbp(top.r.price)}${top.o.extrapolated ? " (rough estimate)" : ""}`] : null,
@@ -749,14 +785,15 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
 
   function renderPrice() {
     const k = state.motor, mine = motorCars();
-    // One line per powertrain, each with Plus, Pilot and (where it exists) Climate at the miles a year set above.
-    const line = (gen2) => (a) => typical({ ...refCar(k, a, state.mpy), gen2, climate: gen2 });
+    // The dark line is the reference car; the grey one is the same car built before MY2024 with Plus and Pilot (no
+    // Climate then), both at the miles a year set above. MY2024-25 cars have the dark line's powertrain but sit a little above it.
+    const line = (gen2) => (a) => typical(gen2 ? refCar(k, a, state.mpy) : { ...refCar(k, a, state.mpy), model_year: 2023, gen2: false, climate: false });
     const f = line(true), fOld = line(false);
-    const ages = (gen2) => (mine.some((r) => r.gen2 === gen2) ? mine : listed).filter((r) => r.gen2 === gen2).map((r) => r.age).sort((a, b) => a - b);
-    const newAges = ages(true), oldAges = ages(false);
+    const ages = (test) => (mine.some(test) ? mine : listed).filter(test).map((r) => r.age).sort((a, b) => a - b);
+    const newAges = ages((r) => r.model_year >= 2026), oldAges = ages((r) => !r.gen2);
     const newTo = newAges.length ? newAges[newAges.length - 1] : maxAge;
     const pts = []; for (let a = 0; a <= 84; a += 1) pts.push([a, f(a)]);
-    const curves = [{ pts, solidTo: newTo, legend: "Typical, 2024-on with Plus + Pilot + Climate" }];
+    const curves = [{ pts, solidTo: newTo, legend: `Typical, ${REF}` }];
     if (oldAges.length) {
       // Start where most pre-2024 cars are, so an odd late-registered one doesn't stretch the line back towards new.
       const from = Math.floor(oldAges[Math.floor(oldAges.length * 0.05)]), oldPts = [];
@@ -764,9 +801,11 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       curves.push({ pts: oldPts, solidTo: oldAges[oldAges.length - 1], cls: "old", legend: "Typical, pre-2024 with Plus + Pilot" });
     }
     const oldMid = oldAges.length ? oldAges[oldAges.length >> 1] : 48;
+    const gap = Math.exp(-model.coef[FI["MY2026 or newer"]]) - 1;
     document.getElementById("curve-text").textContent =
-      `For a ${motorLabel()} with the 2024-on powertrain, Plus, Pilot and Climate the typical asking price falls from ${gbp(f(0))} new to ${gbp(f(6))} at six months and ${gbp(f(12))} at a year, then by about ${gbp((f(12) - f(48)) / 3)} a year. ` +
-      `The oldest 2024-on car on sale is ${ageText(newTo)} old, so past that the line is an estimate.` +
+      `For a MY2026 or newer ${motorLabel()} with the Prime pack (Plus, Pilot and Climate), the typical asking price falls from ${gbp(f(0))} new to ${gbp(f(6))} at six months and ${gbp(f(12))} at a year, then by about ${gbp((f(12) - f(48)) / 3)} a year. ` +
+      `The oldest MY2026 or newer car on sale is ${ageText(newTo)} old, so past that the line is an estimate.` +
+      (Math.abs(gap) >= 0.005 ? ` MY2024-25 cars with the same powertrain and packs typically sell for ${(Math.abs(gap) * 100).toFixed(0)}% ${gap > 0 ? "more" : "less"} at the same age.` : "") +
       (oldAges.length ? ` Older cars were built before MY2024 with the previous powertrain and typically sell for ${((1 - fOld(oldMid) / f(oldMid)) * 100).toFixed(0)}% less at the same age, so they follow the grey line. Most also have fewer packs and more miles than either line assumes, which puts them lower still.` : "");
     const lfl = state.priceView === "lfl";
     chips("price-view", [{ key: "ask", label: "Asking price" }, { key: "lfl", label: "Like-for-like" }], (v) => v === state.priceView, (v) => { state.priceView = v; store.set("priceView", v); renderPrice(); });
@@ -788,7 +827,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       `Bought new and kept ${N} year${N > 1 ? "s" : ""} at ${state.mpy.toLocaleString("en-GB")} miles a year, a ${motorLabel()} costs about ${gbp(pts[0][1])} a year in depreciation. Bought at 12 months it's ${gbp(pts[12][1])} a year, and at 30 months ${gbp(pts[30][1])}. Cars below the line are cheaper to own than their age suggests, usually because they're priced under typical.`;
     scatter(document.getElementById("fig-hold"), {
       points: ms, yOf: (r) => r.own.costYr, yFmt: gbpK, yTitle: "Depreciation per year", yZero: true,
-      curves: [{ pts, solidTo: Math.max(0, maxAge - N * 12), legend: "Typical, 2024-on with Plus + Pilot + Climate" }],
+      curves: [{ pts, solidTo: Math.max(0, maxAge - N * 12), legend: `Typical, ${REF}` }],
       tip: (r) => carTip(r, [[`Typical in ${N}y`, gbp(r.own.resale)], ["Cost a year", gbp(r.own.costYr)]]),
     });
   }
@@ -862,7 +901,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
 
   function renderPremiums() {
     const ref = median(listed.map((r) => r.price));
-    const count = (f) => listed.filter(f).length;
+    // Counts are of the cars the model is fitted to, including those that left the site in the last FIT_DAYS.
+    const count = (f) => fitted.filter(f).length;
     const items = [
       ["Plus pack", `${count((r) => r.plus && r.model_year < 2025)} of ${count((r) => r.model_year < 2025)} pre-2025 cars`],
       ["Pilot pack", `${count((r) => r.pilot && r.model_year < 2025)} pre-2025 cars`],
@@ -870,6 +910,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       ["Climate pack", `${count((r) => r.climate && r.model_year < 2026)} cars before MY2026`],
       ["Pro pack", `${count((r) => r.pro)} cars`],
       ["2024-on powertrain", "82 kWh, rear-drive single motor"],
+      ["MY2026 or newer", `vs MY2024-25, ${count((r) => r.model_year >= 2026)} cars`],
       ["Long range Dual motor", `vs LR Single, ${count((r) => r.motorKey === "LRD")} cars`],
       ["Dual motor Performance", `${count((r) => r.motorKey === "PERF")} cars`],
       ["Standard range", `${count((r) => r.motorKey === "SR")} cars`],
@@ -893,8 +934,11 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const v = (name) => model.dropped.has(FI[name]) ? "nothing measurable" : pct(Math.exp(model.coef[FI[name]]) - 1);
     document.getElementById("prem-text").textContent =
       `Each bar is how much a feature moves the asking price with everything else held equal, in pounds at the median price of ${gbp(ref)}. The market barely pays for Pilot (${v("Pilot pack")}) and a little more for Plus (${v("Plus pack")}). Going from an older car without packs to a newer one with them mostly means paying for the newer car's age, not for the packs.`;
+    const newer = model.coef[FI["MY2026 or newer"]];
     document.getElementById("prem-note").textContent =
-      "Every MY2025 car has Plus and Pilot, and every MY2026-27 car has Climate too, so pack values come from older cars where packs vary. Climate is on too few older cars to separate from age. Its real value is probably above zero, which means projected resale for MY2026-27 cars is conservative.";
+      `Plus and Pilot were separate options up to MY2025. Almost every MY2026 or newer car has them in the Prime pack (Plus, Pilot, Climate and privacy glass), so pack values come from older cars where packs were separate. Few of those have Pilot, so the values and counts also include cars that left the site in the last ${FIT_DAYS} days, at their last asking price. That way a pack's value doesn't reset when a few of those cars sell. Climate was a separate option on only a few MY2025s, so it can't be measured on its own yet. ` +
+      `"MY2026 or newer" is how those cars are priced against a MY2024-25 of the same age, packs and miles. It can't be told apart from Prime, because almost all of them have it. Their resale assumes the gap stays as they age` +
+      (newer < 0 ? ", which is cautious: if they catch up, they'll cost less to own than shown." : ".");
   }
 
   function renderSpeed() {
@@ -969,17 +1013,6 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   }
 
   // ---- trends from the recorded history ------------------------------------------
-  const ts = (s) => new Date(s).getTime();
-  function onSale(c, t) {
-    if (t < ts(c.first_seen)) return false;
-    if (c.gone_since && t >= ts(c.gone_since)) return false;
-    return !(c.gaps || []).some(([a, b]) => t >= ts(a) && t < ts(b));
-  }
-  function priceAt(c, t) {
-    let p = c.prices[0][1];
-    for (const [d, v] of c.prices) if (ts(d) <= t) p = v;
-    return p;
-  }
   // One sample per day (end of day), the last one being the latest run; at most ~60 samples.
   function sampleTimes() {
     const end = ts(DATA.last_run || DATA.generated), start = STARTED.getTime();
@@ -991,11 +1024,12 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     return [start, ...out.filter((t) => t > start)];
   }
 
-  // Refit on each day's stock (all motors) to watch the curve itself move. Doesn't depend on the controls.
+  // Refit as of each day (all motors), the same way as the main model, to watch the curve itself move.
+  // Doesn't depend on the controls.
   let refitCache = null;
   function refits(times) {
     refitCache ??= times.map((t) => {
-      const rows = cars.filter((c) => onSale(c, t)).map((c) => ({ ...c, price: priceAt(c, t), age: Math.max(0, (t - c.reg) / MONTH) }));
+      const rows = fitRows(t);
       return rows.length > 30 ? { t, m: fitModel(rows) } : { t, m: null };
     });
     return refitCache;
@@ -1028,7 +1062,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       series: bySeries((rows, t) => rows.length ? median(rows.map((c) => priceAt(c, t))) : NaN),
     });
     lineChart(document.getElementById("tr-curve"), {
-      title: `Typical price of a ${motorLabel()} with Plus, Pilot and Climate`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
+      title: `Typical price of a MY2026 or newer ${motorLabel()} with Prime`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
       series: AGES.map(({ a, color }) => ({ label: `${a} months old`, color, pts: refit.map(({ t, m }) => [t, m ? predict(m, refCar(state.motor, a, state.mpy)) : NaN]) })),
     });
 
@@ -1072,7 +1106,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const drift = curveNow && curveThen ? predict(curveNow, refCar(state.motor, 12, state.mpy)) - predict(curveThen, refCar(state.motor, 12, state.mpy)) : NaN;
     document.getElementById("trend-text").textContent =
       `Rebuilt from ${Math.round(spanDays)} days of recorded history for the ${motorLabel()}.` +
-      (Number.isFinite(drift) ? ` Since recording began, the typical price of a 12 month old car has moved ${drift < 0 ? "down" : "up"} ${gbp(Math.abs(drift))}. If it keeps falling, real losses will be bigger than the cost-to-own figures above.` : "") +
+      (Number.isFinite(drift) ? ` Since recording began, the typical price of a 12 month old car has moved ${drift < 0 ? "down" : "up"} ${gbp(Math.abs(drift))}.${drift < 0 ? " If it keeps falling, real losses will be bigger than the cost-to-own figures above." : ""}` : "") +
       ` The median price and typical price charts move when the mix of cars on sale changes. The same-cars chart only moves when dealers reprice, so it shows how much of the change is real price cuts.`;
   }
 
