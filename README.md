@@ -8,6 +8,17 @@ and pushes an iOS notification via [ntfy](https://ntfy.sh) when:
 - a car that was removed comes back on sale (removed cars are remembered for 30 days)
 - a matching car under the cap is sold, i.e. disappears from the listings (it may also just have been reserved or withdrawn)
 
+Separately, it watches for the **next-generation Polestar 2 (MY2028 on)** in any motor, spec or price, marked ✨:
+the first sighting and each new one (urgent priority), then price drops, returns and departures. A batch of more
+than three at once comes as one summary.
+
+The new car is on a new platform and may get its own model code in Polestar's API, as the Polestar 4 SUV did.
+The pre-owned site's own script maps each model's URL slug to its code, and lists a model before any car of it is
+on sale. The API can't tell a code with no cars from one that doesn't exist. From 1 January 2027 the observer reads that
+table once a day, on the first run from 16:55 UK time (GMT or BST). A new `polestar-2…` code is alerted (urgent) and from then on
+both the alerts and the market recorder search it. Any other change to the table is alerted too, and so is the
+table going missing, e.g. after a site redesign. See [MODEL_CODES.md](MODEL_CODES.md).
+
 The first run sends one summary of everything currently matching and records it in `state.json`.
 Changing the search settings (below) also sends a fresh summary instead of an alert per car.
 
@@ -27,7 +38,8 @@ NTFY_TOPIC=your-topic python3 polestar_observer.py --test
 ```
 
 This sends a `[TEST]` alert for the cheapest car that currently matches, so it checks the API and
-the delivery together. `state.json` is left alone.
+the delivery together. `--test-new-gen` sends what a MY2028 alert looks like, using the cheapest car of the newest
+model year in `MODEL_YEARS`. Neither touches `state.json`.
 
 ## Running on a server with cron
 
@@ -45,7 +57,7 @@ python3 polestar_observer.py --status
 ```
 
 Prints, from saved state (no API call), the matching cars under the cap with how long each has been
-listed, and cars removed in the last 30 days.
+listed, cars removed in the last 30 days, every MY2028+ car seen and the model codes being searched.
 
 ## GitHub Actions
 
@@ -87,3 +99,5 @@ website's cap on the deposit. `MARKET_FILE` overrides where the history is kept.
 | `ALLOW_PILOT_LITE` | off | Also accept the cut-down "Pilot lite" pack |
 | `STATE_FILE` | `./state.json` | |
 | `GONE_RETENTION_DAYS` | `30` | How long removed cars are remembered |
+| `NEW_GEN_FROM` | `2028` | First model year alerted in any spec |
+| `MODEL_CODES` | – | Extra Polestar 2 model codes to search, comma-separated (the daily table check normally finds them) |

@@ -22,8 +22,8 @@
   --s-part: #eb6834;
   --s-none: #1baf7a;
   --curve: #101418;
-  /* Ordinal blue ramp for model-year groups, oldest to newest. */
-  --o1: #86b6ef; --o2: #3987e5; --o3: #1c5cab; --o4: #0d366b;
+  /* Ordinal blue ramp for model-year groups, oldest to newest; the next-generation car stands apart in violet. */
+  --o1: #86b6ef; --o2: #3987e5; --o3: #1c5cab; --o4: #0d366b; --o5: #8a3fc4;
   --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --font-body: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
@@ -33,7 +33,7 @@
     --grid: #2a2e33; --axis: #3b4046; --ring: rgba(255, 255, 255, 0.10); --wash: rgba(57, 135, 229, 0.14);
     --good: #0ca30c; --bad: #e66767; --flag: #e66767;
     --s-full: #3987e5; --s-part: #d95926; --s-none: #199e70; --curve: #f3f5f7;
-    --o1: #184f95; --o2: #2a78d6; --o3: #6da7ec; --o4: #b7d3f6;
+    --o1: #184f95; --o2: #2a78d6; --o3: #6da7ec; --o4: #b7d3f6; --o5: #c08af0;
     color-scheme: dark;
   }
 }
@@ -42,7 +42,7 @@
   --grid: #2a2e33; --axis: #3b4046; --ring: rgba(255, 255, 255, 0.10); --wash: rgba(57, 135, 229, 0.14);
   --good: #0ca30c; --bad: #e66767; --flag: #e66767;
   --s-full: #3987e5; --s-part: #d95926; --s-none: #199e70; --curve: #f3f5f7;
-  --o1: #184f95; --o2: #2a78d6; --o3: #6da7ec; --o4: #b7d3f6;
+  --o1: #184f95; --o2: #2a78d6; --o3: #6da7ec; --o4: #b7d3f6; --o5: #c08af0;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -316,9 +316,10 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       <summary>How this is worked out, and its limits</summary>
       <ul>
         <li>The only source is Polestar UK's approved pre-owned site, read from the same API as its search page. Prices are dealer asking prices, not what cars sold for, and other dealers and private sales aren't included.</li>
-        <li>"Typical price" comes from a regression of log asking price on age (curved, so early months count for more), mileage, motor, Plus, Pilot, Pilot lite, Pro, Climate, whether the car has the 2024-on 82 kWh powertrain, and whether it's MY2026 or newer. It is refitted every time this page is built, to every car on sale and every car that left the site in the last 60 days, at its last asking price and its age when it left. Cars that left get their own price level, since the cheaper ones tend to go first, so typical stays the typical price of a car on sale.</li>
+        <li>"Typical price" comes from a regression of log asking price on age (curved, so early months count for more), mileage, motor, Plus, Pilot, Pilot lite, Pro, Climate, whether the car has the 2024-on 82 kWh powertrain, whether it's MY2026 or newer, and whether it's the next-generation car (MY2028 on, once any are on sale). It is refitted every time this page is built, to every car on sale and every car that left the site in the last 60 days, at its last asking price and its age when it left. Cars that left get their own price level, since the cheaper ones tend to go first, so typical stays the typical price of a car on sale.</li>
         <li>A pack can't be worth less than nothing. If the data gives a pack a negative value, which happens when too few cars differ by it, the pack is left out and shown as not measurable yet.</li>
         <li>Plus and Pilot were separate options up to MY2025. From MY2026 almost every car has the Prime pack, which bundles Plus, Pilot and Climate with privacy glass, so pack values are learnt from older cars where packs were separate. MY2026 or newer cars get their own price level against MY2024-25s of the same age, packs and miles, shown with the pack values. Prime can't be told apart from the model year, so that gap isn't charged to the packs, and resale assumes it lasts as the cars age.</li>
+        <li>The next-generation Polestar 2 (MY2028 on) is a new car on a new platform, so it gets its own price level against MY2026-27s of the same age, packs and miles. While only a few are on sale, their typical price is mostly what they're asking, so compare them with each other more than with the typical price. Packs the page doesn't know yet are listed by their Polestar names but not valued.</li>
         <li>The price curve compares cars of different ages on sale today. It doesn't follow individual cars over years. The whole curve may drift down, so real future losses could be larger, most of all for young cars. The trend charts show whether that drift is happening.</li>
         <li>Days listed count from the car's first publish date in Polestar's status history, so a re-listed car keeps its full time on sale. "Re-listed" means the car was marked sold and then came back on sale. A car that leaves the site may have been reserved or withdrawn rather than sold.</li>
         <li>"Accident-free" is shown only when it's declared. Only one car has it, a long-listed car with a hand-written dealer note, so the box looks to be ticked by hand and almost never. A car without it isn't suspect.</li>
@@ -362,13 +363,19 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     { key: "none", label: "No packs", color: "var(--s-none)", shape: "triangle" },
   ];
   const tierOf = (k) => TIERS.find((t) => t.key === k);
+  // The next-generation Polestar 2 (new platform, expected as MY2028): a different car, not a facelift.
+  const NEW_GEN = 2028;
   // Model-year groups for the trend charts, oldest first (matches the ordinal ramp).
   const MY_GROUPS = [
     { label: "MY2021-23", color: "var(--o1)", test: (y) => y <= 2023 },
     { label: "MY2024-25", color: "var(--o2)", test: (y) => y === 2024 || y === 2025 },
     { label: "MY2026", color: "var(--o3)", test: (y) => y === 2026 },
-    { label: "MY2027", color: "var(--o4)", test: (y) => y >= 2027 },
+    { label: "MY2027", color: "var(--o4)", test: (y) => y >= 2027 && y < NEW_GEN },
+    { label: `MY${NEW_GEN}+ (new generation)`, color: "var(--o5)", test: (y) => y >= NEW_GEN },
   ];
+
+  // Prime is shown as the packs it bundles; Performance shows in the motor.
+  const KNOWN_PACKS = ["Plus", "Pilot", "Pilot lite", "Climate", "Pro", "Prime pack", "Performance"];
 
   // A GB plate's age identifier (e.g. "75" = Sep 2025 to Feb 2026), as the date that period began.
   function plateStart(plate) {
@@ -390,6 +397,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const motor = MOTORS.find((m) => m.test(c.motor || "")) || MOTORS[0];
     const packs = c.packages || [];
     const has = { Plus: !!c.plus, Pilot: !!c.pilot, Climate: packs.includes("Climate") };
+    // Packs the page doesn't know about yet (the next generation's may be new), listed as Polestar names them.
+    const otherPacks = packs.filter((p) => !KNOWN_PACKS.includes(p));
     return {
       ...c, listed, reg, has,
       plateId: pStart ? c.plate.slice(2, 4) : null,
@@ -400,7 +409,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       motorKey: motor.key, motorLabel: motor.label,
       // Pilot lite (MY2022-23) counts as Pilot for the spec tier; the price model still values it separately.
       tier: c.plus && (c.pilot || c.pilot_lite) ? "full" : c.plus || c.pilot || c.pilot_lite ? "part" : "none",
-      packs: [has.Plus && "Plus", has.Pilot && "Pilot", c.pilot_lite && "Pilot lite", has.Climate && "Climate", packs.includes("Pro") && "Pro"].filter(Boolean).join(" + ") || "No packs",
+      packs: [has.Plus && "Plus", has.Pilot && "Pilot", c.pilot_lite && "Pilot lite", has.Climate && "Climate", packs.includes("Pro") && "Pro", ...otherPacks].filter(Boolean).join(" + ") || "No packs",
       pro: packs.includes("Pro"),
       climate: has.Climate,
       age: Math.max(0, (ref - reg) / MONTH),
@@ -417,6 +426,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       note: c.dealer_note || null,
       dealer: (c.location || "?").replace(/^Polestar /, "").replace(/\s*-\s*Pre-owned$/i, ""),
       gen2: c.model_year >= 2024,
+      newGen: c.model_year >= NEW_GEN,
       url: DATA.detailUrl.replace("{id}", c.id),
     };
   });
@@ -466,6 +476,9 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     // Pilot, Climate), so this can't be told apart from Prime. Without it the gap was charged to the packs, mostly
     // Pilot. It stays with a car as it ages, so their resale assumes the gap lasts. Not a pack: it can be negative.
     { name: "MY2026 or newer", f: (r) => +(r.model_year >= 2026) },
+    // The next generation against a MY2026-27 of the same age, packs and miles. Until one is on sale the column is all
+    // zeros and the fit leaves it out; with only a few, it mostly sets their typical price to what they're asking.
+    { name: "New generation", f: (r) => +!!r.newGen },
     // Plate periods the car has been through. Age is already in the model, so this measures the step
     // at each plate change on its own. Without a plate (or for a reference car) it's the average, age/6.
     { name: "One plate older", f: (r) => r.plateOffset == null ? r.age / 6 : Math.floor((r.plateOffset + r.age) / 6) },
@@ -732,7 +745,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   const tipRows = (rows) => rows.map(([k, v]) => `<div class="row"><span>${k}</span><span>${v}</span></div>`).join("");
   const ageText = (a) => a < 1 ? "under a month" : a < 24 ? `${Math.round(a)} months` : `${(a / 12).toFixed(1)} years`;
   function carTip(r, extra = []) {
-    return `<b>MY${r.model_year} ${esc(r.motorLabel)} · ${gbp(r.price)}</b>` + tipRows([
+    return `<b>MY${r.model_year}${r.newGen ? " (new generation)" : ""} ${esc(r.motorLabel)} · ${gbp(r.price)}</b>` + tipRows([
       ["Packs", esc(r.packs)], ["Age", ageText(r.age)], ...(r.plate ? [["Plate", esc(plateLabel(r.plate)) + (r.plateId ? ` (${r.plateId} plate)` : "")]] : []), ["Mileage", r.miles.toLocaleString("en-GB") + " mi"],
       ["Typical price", `${gbp(r.typical)} (${pct(r.vsTypical)})`], ...extra,
       ...(r.dealerPrice && r.dealerPrice !== r.price ? [["Dealer price", gbp(r.dealerPrice)]] : []),
@@ -911,6 +924,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       ["Pro pack", `${count((r) => r.pro)} cars`],
       ["2024-on powertrain", "82 kWh, rear-drive single motor"],
       ["MY2026 or newer", `vs MY2024-25, ${count((r) => r.model_year >= 2026)} cars`],
+      ...(count((r) => r.newGen) ? [["New generation", `MY${NEW_GEN} on vs MY2026-27, ${count((r) => r.newGen)} cars`]] : []),
       ["Long range Dual motor", `vs LR Single, ${count((r) => r.motorKey === "LRD")} cars`],
       ["Dual motor Performance", `${count((r) => r.motorKey === "PERF")} cars`],
       ["Standard range", `${count((r) => r.motorKey === "SR")} cars`],
@@ -1154,7 +1168,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     box.className = "figure";
     lineChart(box, {
       title: `Cheapest on sale each day, ${motorLabel()} with Plus and Pilot`, yFmt: (v, exact) => exact ? gbp(v) : gbpK(v),
-      series: show.map((y, i) => ({ label: `MY${y}`, color: ramp[i], pts: times.map((t) => {
+      series: show.map((y, i) => ({ label: `MY${y}`, color: y >= NEW_GEN ? "var(--o5)" : ramp[i], pts: times.map((t) => {
         const ps = pool.filter((c) => c.model_year === y && onSale(c, t)).map((c) => priceAt(c, t));
         return [t, ps.length ? Math.min(...ps) : NaN];
       }) })),
@@ -1268,7 +1282,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       store.set("tiers", [...state.tiers]); renderControls(); renderTable(); renderDealers();
     };
     const onYear = (k) => { state.minYear = +k; store.set("minYear", state.minYear); state.limit = 20; renderControls(); renderTable(); renderDealers(); };
-    const years = (pool) => [0, 2024, 2025, 2026].map((y) => ({ key: String(y), label: y ? `${y}+` : "All", count: pool.filter((r) => r.model_year >= y).length }));
+    const years = (pool) => [0, 2024, 2025, 2026, NEW_GEN].map((y) => ({ key: String(y), label: y ? `${y}+` : "All", count: pool.filter((r) => r.model_year >= y).length }))
+      .filter((c) => c.key !== String(NEW_GEN) || c.count || +c.key === state.minYear);
     chips("tier-chips", TIERS, (k) => state.tiers.has(k), onTier);
     chips("year-chips", years(motorCars()), (k) => +k === state.minYear, onYear);
     chips("dealer-tier-chips", TIERS, (k) => state.tiers.has(k), onTier);

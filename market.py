@@ -17,7 +17,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from polestar_observer import API_URL, DETAIL_URL, MARKET, MODEL_CODE, PILOT_LITE_CODE
+from polestar_observer import API_URL, DETAIL_URL, MARKET, PILOT_LITE_CODE, model_codes
 
 HERE = Path(__file__).parent
 MARKET_FILE = Path(os.environ.get("MARKET_FILE", HERE / "market.json"))
@@ -39,7 +39,7 @@ query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $li
       statusInfo {{ status orderFlow statusHistory {{ status statusDate }} }}
       vehicleDetails {{
         vin registrationNumber
-        modelDetails {{ modelYear }}
+        modelDetails {{ modelYear code }}
         motorInfo {{ labels {{ label }} }}
         drivetrainInfo {{ label }}
         batteryCapacityInfo {{ label }}
@@ -56,13 +56,21 @@ query SearchVehicleAds($modelCode: String!, $market: String!, $offset: Int!, $li
 """
 
 
-def fetch_all(page_size=250):
+def fetch_all():
+    # Includes any Polestar 2 model code the observer's daily check of the site's model table has found (the next generation may get its own).
+    ads = {}
+    for code in model_codes():
+        ads.update((ad["id"], ad) for ad in fetch_code(code))
+    return list(ads.values())
+
+
+def fetch_code(code, page_size=250):
     # The API errors (INTERNAL_SERVER_ERROR) on a first page of 365+ cars, so page in smaller
     # chunks and drop any car repeated across pages if the price ordering shifts in between.
     ads, offset = {}, 0
     while True:
         variables = {
-            "modelCode": MODEL_CODE,
+            "modelCode": code,
             "market": MARKET,
             "offset": offset,
             "limit": page_size,
@@ -125,6 +133,7 @@ def car_details(ad):
         # dated before the plate could have been issued (booked as sold in Aug, plated in Sep).
         "plate": (vd.get("registrationNumber") or "").upper().replace(" ", "") or None,
         "model_year": vd["modelDetails"]["modelYear"],
+        "model_code": vd["modelDetails"].get("code"),
         "motor": label(vd["motorInfo"]),
         "drivetrain": first(vd.get("drivetrainInfo")),
         "battery_kwh": kwh,
