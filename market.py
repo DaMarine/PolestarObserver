@@ -17,7 +17,7 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-from polestar_observer import API_URL, DETAIL_URL, MARKET, PILOT_LITE_CODE, model_codes
+from polestar_observer import API_URL, DETAIL_URL, MARKET, OFFERS_URL, PILOT_LITE_CODE, load_state, model_codes
 
 HERE = Path(__file__).parent
 MARKET_FILE = Path(os.environ.get("MARKET_FILE", HERE / "market.json"))
@@ -231,11 +231,17 @@ def report(out):
     market = load_market()
     if not market["cars"]:
         sys.exit("No market data yet; run `market.py record` first.")
+    # Polestar's pre-owned finance offer, from the observer's daily check of the offers page.
+    state = load_state() or {}
     data = {
         "generated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "started": market["started"],
         "last_run": market.get("last_run"),
         "detailUrl": DETAIL_URL,
+        "finance": {
+            "url": OFFERS_URL, "checked": state["offer_check"], "rates": state.get("offer_rates") or [],
+            "lines": state.get("offer_lines") or [], "history": state.get("offer_history") or [],
+        } if "offer_check" in state else None,
         "cars": [{"id": car_id, **car} for car_id, car in market["cars"].items()],
     }
     # Keep the JSON from closing the <script> tag it is embedded in.

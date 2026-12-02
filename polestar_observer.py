@@ -6,10 +6,12 @@ Stdlib only. Configure via environment variables (see README.md).
 """
 
 import base64
+import html
 import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, time, timedelta, timezone
@@ -29,10 +31,14 @@ MARKET = "gb"
 EXTRA_MODEL_CODES = [c.strip() for c in os.environ.get("MODEL_CODES", "").split(",") if c.strip()]
 SITE_URL = "https://www.polestar.com"
 UK = ZoneInfo("Europe/London")
-# Checked on the first run from 16:55 UK time (GMT or BST), i.e. the 17:00 run.
+# The daily checks (model codes, pre-owned finance) are done on the first run from 16:55 UK time (GMT or BST), i.e. the 17:00 run.
 SITE_CHECK_AFTER = time(16, 55)
 # The next generation isn't expected on sale before 2027.
 SITE_CHECK_FROM = datetime(2027, 1, 1, tzinfo=UK)
+# Lists every pre-owned offer; Polestar's discounted finance has come in short events (5.9% for 11–21 June 2026).
+OFFERS_URL = f"{SITE_URL}/uk/offers/pre-owned/"
+# Older offers read "8.9% APR representative reduced from 11.4% APR"; only the first is on offer.
+APR_RATE = re.compile(r"(?<!reduced from )(?<![\d.])(\d{1,2}(?:\.\d{1,2})?)\s?%\s?(?:representative\s)?APR", re.I)
 # Any car from this model year on is alerted whatever its motor, packs or price.
 NEW_GEN_FROM = int(os.environ.get("NEW_GEN_FROM", "2028"))
 MODEL_YEARS = [y.strip() for y in os.environ.get("MODEL_YEARS", "2024,2025,2026,2027").split(",")]
@@ -220,6 +226,15 @@ def send_test_new_gen():
     notify(f"🧪 [TEST] ✨ First sighting: MY{NEW_GEN_FROM}+ Polestar 2", describe_new_gen(ad), DETAIL_URL.format(id=ad["id"]), "urgent")
 
 
+def send_test_offer():
+    """Send what an APR change alert looks like, from the live offer pages, as if June 2026's 5.9% had just ended."""
+    if not NTFY_TOPIC:
+        sys.exit("error: NTFY_TOPIC is not set")
+    rates, lines, pages = preowned_offer()
+    title, message, click, priority = offer_alert([10.9] if rates == [5.9] else [5.9], pages, rates, lines, pages)
+    notify("🧪 [TEST] " + title, message, click, priority)
+
+
 def fetch_text(url):
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -276,6 +291,108 @@ def check_site_models(state, now):
                for slug in sorted(old.keys() | table.keys() - alerted) if old.get(slug) != table.get(slug)]
     if changes:
         notify("🔎 Polestar model codes changed", "\n".join(changes), f"{SITE_URL}/uk/preowned-cars/")
+
+
+def fetch_offer_page(url):
+    """An offer page's HTML, or None if it has gone or redirects elsewhere (e.g. to the new-car offers)."""
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            if urllib.parse.urlsplit(resp.geturl()).path.rstrip("/") != urllib.parse.urlsplit(url).path.rstrip("/"):
+                return None
+            return resp.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        if exc.code in (404, 410):
+            return None
+        raise
+
+
+def preowned_offer():
+    """The APRs on the pre-owned offers page and the offer pages it links to, the headings and order windows
+    that state them, and each linked page's title by path.
+
+    Nothing if the offers page has gone or redirects elsewhere.
+    """
+    hub = fetch_offer_page(OFFERS_URL)
+    if hub is None:
+        return [], [], {}
+    # The pages repeat their text as script data; the lines and links come from the HTML only.
+    texts = {OFFERS_URL: hub}
+    # An event could come as its own page (June 2026's 5.9% only changed the PCP offer's rate and dates),
+    # so every offer the hub links to is read, e.g. /uk/offers/polestar-pre-owned-pcp/.
+    links = re.findall(r'href="(?:https://www\.polestar\.com)?(/uk/offers/[^"#?]+)"',
+                       re.sub(r"<script\b.*?</script>", "", hub, flags=re.S))
+    pages = {}
+    for path in dict.fromkeys(links):
+        if (path.rstrip("/") in ("/uk/offers", "/uk/offers/pre-owned")
+                or path.startswith(("/uk/offers/business", "/uk/offers/private"))):
+            continue
+        page = fetch_offer_page(SITE_URL + path)
+        if page is not None:
+            title = re.search(r"<title>([^<]*)</title>", page)
+            pages[path] = re.sub(r"\s*\|\s*Polestar UK$", "", html.unescape(title[1]).strip()) if title else path
+            texts[path] = page
+    rates = sorted({float(r) for page in texts.values() for r in APR_RATE.findall(page)})
+    lines = []
+    for page in texts.values():
+        page = re.sub(r"<script\b.*?</script>", "", page, flags=re.S)
+        # e.g. "Competitive offer for PCP finance at 10.9% APR representative¹" and
+        # "Polestar Pre-owned PCP - offer for orders placed between 01.10.2026 and 06.01.2027"
+        lines += [re.sub(r"[¹²³⁴⁵⁶⁷⁸⁹⁰]", "", html.unescape(h)).strip()
+                  for h in re.findall(r"<h\d[^>]*>([^<]*\bAPR\b[^<]*)</h\d>", page)]
+        lines += re.findall(r"[^.<>]*offer for orders placed between [\d.]+\d and [\d.]+\d", page)
+    return rates, list(dict.fromkeys(lines)), pages
+
+
+def show_rates(rates):
+    return " / ".join(f"{r:g}%" for r in rates) or "none listed"
+
+
+def check_preowned_finance(state, now):
+    """Once a day from 16:55 UK time, alert when the APR on the pre-owned offer pages changes, or an offer is
+    added, retitled or ended. One alert covers everything that changed."""
+    local = now.astimezone(UK)
+    today = local.date().isoformat()
+    if local.time() < SITE_CHECK_AFTER or state.get("offer_check") == today:
+        return
+    # A network error raises and is retried next run. The first check only records what's there.
+    rates, lines, pages = preowned_offer()
+    alert = offer_alert(state.get("offer_rates"), state.get("offer_pages"), rates, lines, pages)
+    state.update(offer_check=today, offer_rates=rates, offer_pages=pages, offer_lines=lines)
+    # Each rate and the day it was first seen, for the market report.
+    history = state.setdefault("offer_history", [])
+    if not history or history[-1][1] != rates:
+        history.append([today, rates])
+    if alert:
+        notify(*alert)
+
+
+def offer_alert(old_rates, old_pages, rates, lines, pages):
+    """(title, message, click, priority) for what changed on the pre-owned offer pages, or None.
+    Nothing is reported against a first check (old_rates or old_pages None)."""
+    rate_changed = old_rates is not None and old_rates != rates
+    old_pages = pages if old_pages is None else old_pages
+    added = [p for p in pages if p not in old_pages]
+    # A rate change usually retitles its page too ("… at 5.9% APR representative"), so that isn't repeated.
+    retitled = [] if rate_changed else [p for p in pages if p in old_pages and pages[p] != old_pages[p]]
+    ended = [p for p in old_pages if p not in pages]
+    if not (rate_changed or added or retitled or ended):
+        return None
+    body = ([f"New: {pages[p]}" for p in added] + [f"Now: {pages[p]} (was: {old_pages[p]})" for p in retitled]
+            + [f"Ended: {old_pages[p]}" for p in ended])
+    if rate_changed:
+        title = f"💷 Pre-owned finance APR: {show_rates(old_rates)} → {show_rates(rates)}"
+        body += lines if rates else ["Polestar's pre-owned offer pages don't state an APR any more, or have gone. "
+                                     "The offer may have ended, or the pages have changed and this check needs updating."]
+    elif added:
+        title = f"💷 New pre-owned offer: {pages[added[0]]}" + (f" (+{len(added) - 1} more)" if len(added) > 1 else "")
+    elif retitled:
+        title = f"💷 Pre-owned offer changed: {pages[retitled[0]]}"
+    else:
+        title = f"💷 Pre-owned offer ended: {old_pages[ended[0]]}"
+    click = SITE_URL + added[0] if len(added) == 1 else OFFERS_URL
+    return (title, "\n".join(body) or "See Polestar's pre-owned offers page.", click,
+            "high" if rate_changed or added or retitled else "default")
 
 
 def watch_new_gen(state, now, api_ok):
@@ -339,6 +456,10 @@ def print_status():
         when = f"gone {days_since(c['gone_since'], now)}d" if "gone_since" in c else f"{days_since(c['first_seen'], now)}d listed"
         print(f"  {when:>11}  {c['desc']}\n            {DETAIL_URL.format(id=car_id)}")
     print(f"\nModel codes searched: {', '.join(model_codes(state))}")
+    if "offer_rates" in state:
+        print(f"Pre-owned finance APR: {show_rates(state['offer_rates'])} (checked {state['offer_check']})")
+        for path, title in state.get("offer_pages", {}).items():
+            print(f"  {title}\n            {SITE_URL}{path}")
 
 
 def load_cars(state, now):
@@ -357,17 +478,22 @@ def main():
         return print_status()
     if "--test-new-gen" in args:
         return send_test_new_gen()
+    if "--test-offer" in args:
+        return send_test_offer()
     config = {"model_years": MODEL_YEARS, "max_price": MAX_PRICE, "motor": MOTOR, "allow_pilot_lite": ALLOW_PILOT_LITE}
     state = load_state()
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat(timespec="seconds")
     # Kept across search changes, unlike the matching cars.
-    extra = {k: v for k, v in (state or {}).items() if k in ("model_codes", "site_models", "site_check", "new_gen")}
-    try:
-        check_site_models(extra, now)
-    except Exception as exc:
-        # A failed check shouldn't stop the alerts; it's retried next run.
-        print(f"model code check failed: {exc}", file=sys.stderr)
+    extra = {k: v for k, v in (state or {}).items() if k in (
+        "model_codes", "site_models", "site_check", "new_gen",
+        "offer_rates", "offer_pages", "offer_lines", "offer_history", "offer_check")}
+    for check, name in ((check_site_models, "model code"), (check_preowned_finance, "pre-owned finance")):
+        try:
+            check(extra, now)
+        except Exception as exc:
+            # A failed check shouldn't stop the alerts; it's retried next run.
+            print(f"{name} check failed: {exc}", file=sys.stderr)
     # Track every package/year match regardless of price, so a car dropping
     # under the cap is reported as such rather than as a new listing.
     all_ads = fetch_all(codes=model_codes(extra))

@@ -19,6 +19,15 @@ table once a day, on the first run from 16:55 UK time (GMT or BST). A new `poles
 both the alerts and the market recorder search it. Any other change to the table is alerted too, and so is the
 table going missing, e.g. after a site redesign. See [MODEL_CODES.md](MODEL_CODES.md).
 
+It also reads Polestar's [pre-owned offers page](https://www.polestar.com/uk/offers/pre-owned/) once a day, on the
+first run from 16:55 UK time (this one runs already, not just from 2027), and sends a high-priority 💷 alert whenever
+the finance APR changes, on that page or on any offer page it links to (today the PCP offer and the charger offer).
+That includes the APR disappearing or the page going away, which is reported as "none listed". It also alerts when a
+pre-owned offer page is added or retitled (high priority; an event might come as its own page, or without a rate cut)
+or ends (normal priority), all in one alert a day. Discounted rates have come in short events (5.9% for orders between
+11 and 21 June 2026, against 10.9% now), so they're easy to miss. The first check only records what's there. An offer
+extended at the same rate and title doesn't alert.
+
 The first run sends one summary of everything currently matching and records it in `state.json`.
 Changing the search settings (below) also sends a fresh summary instead of an alert per car.
 
@@ -39,7 +48,8 @@ NTFY_TOPIC=your-topic python3 polestar_observer.py --test
 
 This sends a `[TEST]` alert for the cheapest car that currently matches, so it checks the API and
 the delivery together. `--test-new-gen` sends what a MY2028 alert looks like, using the cheapest car of the newest
-model year in `MODEL_YEARS`. Neither touches `state.json`.
+model year in `MODEL_YEARS`. `--test-offer` sends what a 💷 APR change alert looks like, from the live offer pages, as if
+June 2026's 5.9% had just ended. None of them touches `state.json`.
 
 ## Running on a server with cron
 
@@ -57,7 +67,8 @@ python3 polestar_observer.py --status
 ```
 
 Prints, from saved state (no API call), the matching cars under the cap with how long each has been
-listed, cars removed in the last 30 days, every MY2028+ car seen and the model codes being searched.
+listed, cars removed in the last 30 days, every MY2028+ car seen, the model codes being searched, and the pre-owned
+finance APR and offer pages last seen.
 
 ## GitHub Actions
 
@@ -85,7 +96,9 @@ the site in the last 60 days, plots asking price and the depreciation you'd pay 
 period, and ranks the listed cars by it.
 It also tracks the lowest price seen for each model year with Plus and Pilot, and has a finance
 calculator that works out Polestar Finance's PCP and HP payments the way the website does, without the
-website's cap on the deposit. `MARKET_FILE` overrides where the history is kept.
+website's cap on the deposit. Under the title it shows Polestar's current pre-owned finance offer (APR, order deadline,
+the previous rate once it has changed, and when it was checked), read from the observer's daily check in `state.json`.
+The calculator starts at that APR until you type your own. `MARKET_FILE` overrides where the history is kept.
 
 ## Configuration (env vars)
 

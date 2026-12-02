@@ -57,6 +57,12 @@ p { margin: 0; }
 .lede { color: var(--ink-2); font-size: 17px; }
 header { display: grid; gap: 12px; }
 .meta { color: var(--muted); font-size: 13px; }
+/* Polestar's current pre-owned finance offer, one line under the header. */
+.offer { font-size: 14px; color: var(--ink-2); border-left: 2px solid var(--axis); padding: 2px 0 2px 12px; }
+.offer b { color: var(--ink); font-weight: 600; }
+.offer b.down { color: var(--good); }
+.offer .stale { color: var(--flag); }
+.offer a { color: inherit; text-decoration-color: var(--axis); }
 section { display: grid; gap: 14px; min-width: 0; scroll-margin-top: 72px; }
 /* Let wide tables scroll inside their wrappers instead of widening the page on phones. */
 section > * { min-width: 0; }
@@ -179,6 +185,7 @@ td .sub { display: block; color: var(--muted); font-size: 12px; }
 .fld { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); min-width: 0; }
 .fld > span { display: flex; justify-content: space-between; gap: 8px; }
 .fld small { color: var(--muted); font-size: 12px; }
+.fld small button { font: inherit; color: var(--ink-2); background: none; border: 0; padding: 0; text-decoration: underline; text-decoration-color: var(--axis); cursor: pointer; }
 .fld input[type="number"], .fld select { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 8px; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
 .fld input[type="range"] { width: 100%; }
 .fld .pair { display: grid; grid-template-columns: 1fr 112px; gap: 12px; align-items: center; }
@@ -205,6 +212,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     <h1>Polestar 2 Pre-owned Value Tracker</h1>
     <p class="lede" id="lede"></p>
     <p class="meta" id="meta"></p>
+    <p class="offer" id="offer" hidden></p>
   </header>
 
   <section aria-label="Key findings">
@@ -260,7 +268,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
         <label class="fld"><span>Car</span><select id="fin-car"></select></label>
         <div class="fld pair2">
           <label class="fld"><span>Price</span><input id="fin-price" type="number" min="0" step="10" inputmode="numeric"></label>
-          <label class="fld"><span>APR %</span><input id="fin-apr" type="number" min="0" max="40" step="0.01" inputmode="decimal"></label>
+          <label class="fld"><span>APR %</span><input id="fin-apr" type="number" min="0" max="40" step="0.01" inputmode="decimal"><small id="fin-apr-src"></small></label>
         </div>
         <label class="fld"><span>Deposit <small id="fin-dep-pct"></small></span><span class="pair"><input id="fin-dep-range" type="range" min="0" step="100" aria-label="Deposit"><input id="fin-dep" type="number" min="0" step="100" inputmode="numeric" aria-label="Deposit in pounds"></span></label>
         <div class="fld"><span>Number of monthly payments</span><div class="chips" id="fin-term"></div></div>
@@ -343,6 +351,11 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   const DAY = 864e5, MONTH = 30.44 * DAY;
   const NOW = new Date(DATA.generated);
   const STARTED = new Date(DATA.started);
+  // Polestar's pre-owned finance offer from the observer's daily check of the offers page (null until it has run).
+  // The calculator starts at its lowest rate; the offers so far have named PCP only.
+  const OFFER = DATA.finance;
+  const OFFER_APR = OFFER && OFFER.rates.length ? Math.min(...OFFER.rates) : null;
+  const OFFER_PCP_ONLY = !!OFFER && OFFER.lines.some((l) => /\bPCP\b/.test(l)) && !OFFER.lines.some((l) => /\bHP\b|hire purchase|purchase plan/i.test(l));
   const gbp = (n) => "£" + Math.round(n).toLocaleString("en-GB");
   const gbpK = (n) => "£" + (n / 1000).toFixed(1).replace(/\.0$/, "") + "k";
   const pct = (n) => (n > 0 ? "+" : "") + (n * 100).toFixed(1) + "%";
@@ -580,7 +593,7 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     limit: 20,
     priceView: store.get("priceView", "ask"),
     // Finance calculator; deposit, price and mileage start from the car and the page's settings when not yet set.
-    fin: { car: store.get("finCar", null), price: store.get("finPrice", null), deposit: store.get("finDeposit", null), n: store.get("finTerm", 48), mpy: store.get("finMpy", null), apr: store.get("finApr", 10.9) },
+    fin: { car: store.get("finCar", null), price: store.get("finPrice", null), deposit: store.get("finDeposit", null), n: store.get("finTerm", 48), mpy: store.get("finMpy", null), apr: store.get("finAprTyped", OFFER_APR ?? 10.9) },
   };
   if (!MOTORS.some((m) => m.key === state.motor)) state.motor = "LRS";
 
@@ -770,6 +783,30 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       (leftN ? `, and to the last asking prices of ${leftN} car${leftN === 1 ? "" : "s"} that left the site in the last ${FIT_DAYS} days,` : "") + ` explains ${(model.r2 * 100).toFixed(0)}% of the differences between them, typically to within ±${(model.rmse * 100).toFixed(1)}%, using age, mileage, motor and packs. The rest of this page uses it to find which cars are cheapest to own.`;
     document.getElementById("meta").textContent =
       `Built ${NOW.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })} · history recorded since ${STARTED.toLocaleDateString("en-GB", { dateStyle: "medium" })} (${days} day${days === 1 ? "" : "s"}) · ${gone.length} car${gone.length === 1 ? "" : "s"} seen leaving the site`;
+    renderOffer();
+  }
+
+  function renderOffer() {
+    const o = OFFER, el = document.getElementById("offer");
+    if (!o) return;
+    const day = (iso, year) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: year ? "numeric" : undefined });
+    const rates = (rs) => rs.length ? rs.join(" / ") + "%" : "none listed";
+    // From "… offer for orders placed between 01.10.2026 and 06.01.2027".
+    const ends = [...new Set(o.lines.flatMap((l) => [...l.matchAll(/between [\d.]+ and (\d\d)\.(\d\d)\.(\d{4})/g)].map((m) => `${m[3]}-${m[2]}-${m[1]}`)))].sort();
+    // The history starts when the observer first checked, so "since" only shows once the rate has changed.
+    const [since, prev] = o.history.length > 1 ? [o.history.at(-1)[0], o.history.at(-2)[1]] : [];
+    const down = prev && prev.length && OFFER_APR != null && OFFER_APR < Math.min(...prev);
+    // Checked once a day at about 17:00 UK time; older than two days means the check is failing.
+    const stale = (NOW - new Date(o.checked + "T17:00:00Z")) / DAY > 2;
+    el.innerHTML = "Polestar Finance: " + [
+      o.rates.length ? `<b class="${down ? "down" : ""}">${rates(o.rates)} APR</b> representative${OFFER_PCP_ONLY ? " on PCP" : ""}` : "<b>no APR listed</b>",
+      ends.length ? `orders by ${ends.map((d) => day(d, true)).join(" / ")}` : "",
+      prev ? `since ${day(since)}, was ${rates(prev)}` : "",
+      `checked ${day(o.checked)}${stale ? ` <span class="stale">(not since: is the observer running?)</span>` : ""}`,
+      `<a href="${esc(o.url)}" target="_blank" rel="noopener">offers</a> · <a href="#finance">calculator</a>`,
+    ].filter(Boolean).join(" · ");
+    el.title = o.lines.join("\n");
+    el.hidden = false;
   }
 
   function renderVerdict() {
@@ -1217,6 +1254,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     const key = `${car ? car.id : "£" + price}:${f.n}:${f.mpy}`, typed = ofpMine[key];
     const balloon = typed ?? ofpEstimate(price, f.n, f.mpy);
     setVal($("fin-price"), price); setVal($("fin-apr"), f.apr); setVal($("fin-mpy"), f.mpy); setVal($("fin-dep"), dep);
+    $("fin-apr-src").innerHTML = OFFER_APR == null ? "" : f.apr === OFFER_APR ? "Polestar's current offer"
+      : `<button type="button">use the ${OFFER_APR}% offer</button>`;
     $("fin-dep-range").max = price; setVal($("fin-dep-range"), dep);
     $("fin-dep-pct").textContent = `${((dep / price) * 100).toFixed(0)}% of the price`;
     setVal($("fin-ofp"), typed ?? ""); $("fin-ofp").placeholder = String(balloon);
@@ -1249,7 +1288,8 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
   }
 
   function setupFinance() {
-    const f = state.fin, save = () => { for (const [k, v] of Object.entries({ finCar: f.car, finPrice: f.price, finDeposit: f.deposit, finMpy: f.mpy, finApr: f.apr })) store.set(k, v); };
+    // The APR is only kept once typed, so it otherwise follows the current offer.
+    const f = state.fin, save = () => { for (const [k, v] of Object.entries({ finCar: f.car, finPrice: f.price, finDeposit: f.deposit, finMpy: f.mpy })) store.set(k, v); };
     $("fin-car").addEventListener("change", (e) => {
       f.car = e.target.value;
       if (f.car === "custom") f.price = +$("fin-price").value || f.price;
@@ -1258,7 +1298,11 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
     $("fin-price").addEventListener("input", (e) => { if (!+e.target.value) return; f.car = "custom"; f.price = +e.target.value; $("fin-car").value = "custom"; save(); updateFinance(); });
     for (const id of ["fin-dep", "fin-dep-range"]) $(id).addEventListener("input", (e) => { if (e.target.value === "") return; f.deposit = Math.max(0, +e.target.value); save(); updateFinance(); });
     $("fin-mpy").addEventListener("change", (e) => { f.mpy = +e.target.value; save(); updateFinance(); });
-    $("fin-apr").addEventListener("input", (e) => { if (e.target.value === "" || +e.target.value < 0) return; f.apr = +e.target.value; save(); updateFinance(); });
+    $("fin-apr").addEventListener("input", (e) => { if (e.target.value === "" || +e.target.value < 0) return; f.apr = +e.target.value; store.set("finAprTyped", f.apr); updateFinance(); });
+    $("fin-apr-src").addEventListener("click", (e) => {
+      if (!e.target.closest("button")) return;
+      e.preventDefault(); f.apr = OFFER_APR; store.set("finAprTyped", null); updateFinance();
+    });
     $("fin-ofp").addEventListener("input", (e) => {
       const car = listed.find((r) => r.id === f.car), price = car ? car.price : f.price;
       const key = `${car ? car.id : "£" + price}:${f.n}:${f.mpy}`;
@@ -1266,7 +1310,10 @@ details ul { padding-left: 18px; display: grid; gap: 6px; max-width: 72ch; }
       store.set("ofp", ofpMine); updateFinance();
     });
     $("fin-text").textContent = "Polestar Finance's two plans side by side, worked out the way the website does it but without its limit on the deposit: 30% of the price on Polestar Choices (PCP) and 35% on the Purchase Plan (HP). Pick a car here, or with the calculator icon in the best buys table, or type a price.";
-    $("fin-note").textContent = "Rates as the website quoted them on 27 Oct 2026: 10.90% APR, for orders placed before 31 Oct 2026, subject to status. Change the APR if the offer changes. The optional final payment is the lender's guaranteed future value for that car, term and mileage, and the deposit doesn't change it. Until you type in the figure shown on the car's page it's estimated, which can be some way off for an individual car; a typed figure is remembered for that car, term and mileage. A PCP is built for the final payment to be less than the amount borrowed, so a very large deposit suits the Purchase Plan better. On the cars checked, Polestar Choices charged 14.90p a mile over the agreed mileage.";
+    $("fin-note").textContent = (OFFER_APR == null ? "Rates as the website quoted them on 27 Oct 2026: 10.90% APR, subject to status. Change the APR if the offer changes."
+      : "The APR starts at Polestar's current pre-owned offer, shown at the top of the page and checked daily, subject to status." +
+        (OFFER_PCP_ONLY ? " The offer names PCP only, though on 27 Oct 2026 the website quoted the Purchase Plan at the same rate." : "") +
+        " Type another APR to compare, such as a personal loan's.") + " The optional final payment is the lender's guaranteed future value for that car, term and mileage, and the deposit doesn't change it. Until you type in the figure shown on the car's page it's estimated, which can be some way off for an individual car; a typed figure is remembered for that car, term and mileage. A PCP is built for the final payment to be less than the amount borrowed, so a very large deposit suits the Purchase Plan better. On the cars checked, Polestar Choices charged 14.90p a mile over the agreed mileage.";
   }
 
   // ---- controls ----------------------------------------------------------------
